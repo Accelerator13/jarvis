@@ -30,6 +30,13 @@ pystray
 keyboard
 ytmusicapi
 
+# Controle pelo celular (QR code)
+qrcode
+
 # Fase 2 - Whisper na placa de vídeo NVIDIA (uns 1,5 GB de download)
 nvidia-cublas-cu12
 nvidia-cudnn-cu12==9.*
+
+# Google Agenda
+google-api-python-client
+google-auth-oauthlib

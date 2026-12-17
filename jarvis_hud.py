@@ -65,8 +65,11 @@ def abrir_no_navegador(url):
 
 def main():
     demo = "--demo" in sys.argv
-    hud = Hud()
+    celular = os.getenv("JARVIS_CELULAR", "1") != "0"
+    hud = Hud(celular=celular)
     url = hud.iniciar()
+    if hud.url_celular():
+        print("Celular: escaneie o QR code no HUD (botão do celular, no topo).")
     telemetria.iniciar(hud)
     print(f"HUD rodando em {url}")
 
@@ -104,6 +107,12 @@ def main():
 
         def sair():
             estado["saindo"] = True
+            try:
+                from ferramentas import coach
+
+                coach.parar()
+            except Exception:
+                pass
             janela.destroy()
 
         def ao_fechar():

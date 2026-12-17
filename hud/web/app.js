@@ -177,6 +177,9 @@ function tratar(evento) {
       adicionar("ferramenta", `⚙ ${escapar(evento.nome)}(${escapar(args)})<br><span>→ ${escapar(evento.resultado)}</span>`);
       break;
     }
+    case "coach":
+      adicionar("coach", rotulo("Coach LoL", evento.hora) + `<div class="texto">${escapar(evento.texto)}</div>`);
+      break;
     case "aviso":
       adicionar("aviso", `⚠ ${escapar(evento.texto)}`);
       break;
@@ -222,6 +225,24 @@ $("form-comando").addEventListener("submit", async (e) => {
     adicionar("aviso", "⚠ Não consegui enviar o comando.");
   }
 });
+
+/* ---------------- conectar o celular (só no PC) ---------------- */
+const noPC = ["127.0.0.1", "localhost"].includes(location.hostname);
+if (noPC) {
+  fetch("/celular").then((r) => r.json()).then((info) => {
+    if (!info.ativo) return;
+    $("btn-celular").hidden = false;
+    $("btn-celular").addEventListener("click", () => {
+      $("qr-celular").src = "/celular/qr.png?" + Date.now();
+      $("modal-celular").hidden = false;
+    });
+  }).catch(() => {});
+  $("fechar-celular").addEventListener("click", () => ($("modal-celular").hidden = true));
+  $("modal-celular").addEventListener("click", (e) => { if (e.target.id === "modal-celular") e.currentTarget.hidden = true; });
+} else {
+  $("btn-falar").title = "Fazer o Jarvis ouvir pelo microfone do PC";
+  $("comando").placeholder = "Digite ou dite";
+}
 
 $("btn-falar").addEventListener("click", () => {
   fetch("/ativar", { method: "POST" }).catch(() => adicionar("aviso", "⚠ Não consegui ativar o microfone."));
@@ -285,7 +306,7 @@ function desenhar(agora) {
 
   // nível: fala > microfone > respiração
   let alvoNivel = 0;
-  const falaAgora = estado.atual === "falando" ? nivelDaFala(agora) : null;
+  const falaAgora = estado.fala ? nivelDaFala(agora) : null; // inclui avisos do coach
   if (falaAgora !== null) alvoNivel = falaAgora;
   else if (estado.atual === "ouvindo" && agora - estado.ultimoNivelMic < 400) alvoNivel = estado.nivelAlvo;
   estado.nivel += (alvoNivel - estado.nivel) * (alvoNivel > estado.nivel ? 0.45 : 0.12);

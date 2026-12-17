@@ -84,6 +84,30 @@ body.desconectado .pilula { color: var(--vermelho); }
 body.desconectado .pilula i { background: var(--vermelho); box-shadow: 0 0 10px var(--vermelho); }
 
 .relogio { justify-self: end; text-align: right; }
+.topo { position: relative; }
+.btn-celular {
+  position: absolute; right: 200px; top: 26px; width: 40px; height: 40px; display: grid; place-items: center;
+  border: 1px solid var(--linha); background: rgba(4, 18, 28, 0.6); color: var(--ciano); cursor: pointer; border-radius: 10px;
+}
+.btn-celular[hidden] { display: none; }
+.btn-celular svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; }
+.btn-celular:hover { background: var(--ciano-fraco); }
+
+.modal { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; background: rgba(1, 4, 8, 0.78); backdrop-filter: blur(4px); }
+.modal[hidden] { display: none; }
+.modal-caixa {
+  width: min(360px, calc(100vw - 32px)); padding: 24px; text-align: center; border: 1px solid var(--linha);
+  background: #04121c; box-shadow: 0 0 40px rgba(79, 216, 255, 0.15);
+}
+.modal-caixa h2 { font-size: 22px; letter-spacing: 0.12em; color: var(--ciano-forte); margin-bottom: 10px; }
+.modal-caixa p { font-size: 16px; line-height: 1.4; color: var(--texto); margin-bottom: 12px; }
+.modal-caixa img { display: block; margin: 6px auto 14px; background: #fff; padding: 8px; width: 240px; height: 240px; }
+.modal-aviso { font-size: 14px !important; color: var(--ambar) !important; }
+.modal-dica { font-size: 14px !important; color: var(--texto-suave) !important; }
+.modal-caixa button {
+  margin-top: 4px; font-family: var(--mono); letter-spacing: 0.2em; text-transform: uppercase; font-size: 13px;
+  background: var(--ciano-fraco); color: var(--ciano-forte); border: 1px solid var(--linha); padding: 10px 22px; cursor: pointer;
+}
 .relogio strong {
   display: block; font-family: var(--mono); font-size: 34px; font-weight: 400; line-height: 1;
   color: var(--ciano-forte); letter-spacing: 0.06em;
@@ -204,6 +228,11 @@ body.desconectado .pilula i { background: var(--vermelho); box-shadow: 0 0 10px 
   padding: 6px 10px; border-left: 2px solid var(--ambar); background: rgba(255, 181, 71, 0.06);
 }
 .registro .ferramenta span { color: var(--texto-suave); }
+.registro .coach {
+  padding: 6px 10px; border-left: 2px solid #c8a24a; background: rgba(200, 162, 74, 0.08);
+}
+.registro .coach .rotulo { color: #e2c06b; }
+.registro .coach .texto { color: #f3e2b3; font-size: 16px; }
 .registro .aviso {
   font-family: var(--mono); font-size: 13px; color: var(--vermelho);
   padding: 6px 10px; border-left: 2px solid var(--vermelho); background: rgba(255, 84, 104, 0.07);
@@ -213,13 +242,13 @@ body.desconectado .pilula i { background: var(--vermelho); box-shadow: 0 0 10px 
 /* ---------- rodapé ---------- */
 .rodape { display: flex; align-items: center; gap: 18px; padding: 12px 38px 24px; }
 #form-comando {
-  flex: 1; display: flex; align-items: center; gap: 12px;
+  flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px;
   border: 1px solid var(--linha); background: rgba(4, 18, 28, 0.7); padding: 4px 4px 4px 16px;
 }
 #form-comando:focus-within { border-color: var(--ciano); box-shadow: 0 0 0 1px var(--ciano-fraco), 0 0 22px rgba(79, 216, 255, 0.15); }
 .prompt { font-family: var(--mono); color: var(--ciano); font-size: 18px; }
 #comando {
-  flex: 1; background: none; border: 0; outline: 0; color: var(--texto);
+  flex: 1; min-width: 0; background: none; border: 0; outline: 0; color: var(--texto);
   font-family: var(--fonte); font-size: 18px; padding: 9px 0;
 }
 #comando::placeholder { color: var(--texto-suave); }
@@ -259,8 +288,16 @@ body[data-estado="ouvindo"] .btn-falar { background: var(--ciano-fraco); box-sha
   .layout { grid-template-columns: 1fr; padding: 8px 16px; }
   .centro { height: 60vh; order: -1; }
   .registro { max-height: 50vh; }
-  .rodape { padding: 12px 16px 20px; }
+  .rodape {
+    padding: 10px 12px 14px; position: sticky; bottom: 0; z-index: 5;
+    background: linear-gradient(transparent, var(--fundo) 30%);
+  }
   .dica { display: none; }
+  .registro { order: 0; }
+  .painel:not(.registro) { order: 1; }
+  .centro { height: 48vh; }
+  .btn-falar { width: 46px; height: 46px; }
+  #form-comando button { padding: 10px 12px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .pilula i { animation: none; }

@@ -139,6 +139,11 @@ def _vigiar():
             avisados.clear()  # partida acabou: zera pros próximos jogos
             time.sleep(10)
             continue
+        from . import coach
+
+        if coach.ativo():  # o Coach LoL já avisa objetivos (com mais detalhe)
+            time.sleep(5)
+            continue
         t, dragao, barao, _, _ = _proximos_objetivos(dados)
         for nome, quando in (("dragão", dragao), ("Barão", barao)):
             chave = (nome, int(quando))

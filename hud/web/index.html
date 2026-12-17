@@ -19,6 +19,9 @@
       <span>Assistente pessoal · IA local</span>
     </div>
     <div class="pilula" id="pilula"><i></i><span id="pilula-texto">Inicializando</span></div>
+    <button type="button" id="btn-celular" class="btn-celular" hidden title="Conectar o celular" aria-label="Conectar o celular">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M11 18.5h2"/></svg>
+    </button>
     <div class="relogio">
       <strong id="hora">--:--</strong>
       <span id="data">---</span>
@@ -92,6 +95,18 @@
     </form>
     <span class="dica">Ctrl+Alt+J · falar<br>F11 · tela cheia</span>
   </footer>
+
+  <div class="modal" id="modal-celular" hidden role="dialog" aria-modal="true" aria-labelledby="titulo-celular">
+    <div class="modal-caixa">
+      <h2 id="titulo-celular">Conectar o celular</h2>
+      <p>Com o celular <strong>no mesmo Wi-Fi</strong> do PC, abra a câmera e aponte pro código.</p>
+      <img id="qr-celular" alt="QR code com o link do Jarvis para o celular" width="240" height="240">
+      <p class="modal-aviso">Esse código tem a chave de acesso ao seu Jarvis: não mande foto dele pra ninguém.
+        Depois de conectar, o celular fica lembrado.</p>
+      <p class="modal-dica">No celular, toque no microfone do teclado pra ditar os comandos.</p>
+      <button type="button" id="fechar-celular">Fechar</button>
+    </div>
+  </div>
 
   <script src="app.js"></script>
 </body>

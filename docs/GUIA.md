@@ -179,6 +179,61 @@ O Jarvis procura projetos na Área de Trabalho, em Documentos e em pastas comuns
 - Música abre no navegador padrão já tocando, com "rádio" de músicas parecidas depois.
   Pausar e pular continuam por voz ("pausa", "próxima").
 
+## Google Agenda
+
+| Pedido de exemplo | Ferramenta |
+|---|---|
+| "o que eu tenho hoje/amanhã/sexta?" / "como tá minha semana?" | `ver_agenda` |
+| "qual meu próximo compromisso?" | `proximo_compromisso` |
+| "marca dentista sexta às 14h" / "coloca reunião amanhã às 9 por meia hora" | `criar_evento` (pede confirmação) |
+
+**Conectar (uma vez só):** dê duplo clique em `Conectar Agenda.bat` e siga os passos. Resumo:
+
+1. Em [console.cloud.google.com](https://console.cloud.google.com), crie um projeto e ative a **Google Calendar API**.
+2. Configure a **tela de permissão OAuth** (tipo Externo) e adicione o seu e-mail como **usuário de teste**.
+3. Crie um **ID do cliente OAuth** do tipo **App para computador** e baixe o JSON.
+4. Salve como `google_credentials.json` na pasta do Jarvis e rode o `Conectar Agenda.bat` de novo.
+5. O navegador abre pra você autorizar. O Google avisa que o app "não foi verificado": é o seu próprio app, clique em **Continuar**.
+
+- O acesso pedido é só a **eventos da agenda** (`calendar.events`): nada de e-mail, contatos ou arquivos.
+- O Jarvis lê e cria eventos, mas **não apaga**.
+- `google_credentials.json` e `google_token.json` ficam só no seu PC (estão no `.gitignore`).
+- Pra desconectar: apague o `google_token.json` e remova o acesso em myaccount.google.com/permissions.
+
+## Controle pelo celular
+
+Com o Jarvis HUD aberto, clique no **botão de celular** no topo do HUD e escaneie o QR code com o
+celular conectado **no mesmo Wi-Fi**. Pronto: o HUD abre no navegador do celular, e dá pra ver a
+conversa e a telemetria e mandar comandos (digitando ou ditando pelo microfone do teclado).
+As respostas saem pelas caixas de som do PC.
+
+- **Segurança:** só entra quem tem a chave secreta, que vai dentro do QR code. Ela fica em
+  `celular.token` (fora do Git) e no cookie do celular. Endereços de fora da rede de casa são
+  sempre recusados, e o QR code só aparece no próprio PC.
+- **Trocar a chave** (se alguém viu o QR code): apague o `celular.token` e reabra o Jarvis.
+  Os celulares conectados antes precisam escanear de novo.
+- **Firewall:** na primeira vez, o Windows pergunta se o Python pode usar a rede. Marque
+  **Redes privadas** (a de casa) e deixe **Redes públicas desmarcado**.
+- Pra desligar o acesso pela rede: `JARVIS_CELULAR=0` no `.env`.
+
+## Integração com o Coach LoL
+
+Se a pasta do Coach LoL estiver na Área de Trabalho (`coach-lol`), o Jarvis HUD abre o coach
+escondido, no modo terminal, e o coach manda cada aviso pro Jarvis por `POST /coach`. O Jarvis
+fala com a voz dele e mostra os avisos em dourado no registro do HUD.
+
+| Pedido de exemplo | Ferramenta |
+|---|---|
+| "liga o coach" / "testa o coach" (partida simulada) | `ligar_coach_lol` |
+| "desliga o coach" | `desligar_coach_lol` |
+| "como tá o elo deles?" / "o mid deles é bom?" | `scout_inimigos` |
+| "o que o coach falou?" | `ultimos_avisos_coach` |
+
+- A chave da Riot (pro scout) vem da configuração do app do coach (`%APPDATA%\coach-lol\config.json`).
+- Com o coach ligado, os avisos simples de dragão e Barão do próprio Jarvis ficam desligados, pra não repetir.
+- Se o Jarvis fechar, o coach fecha junto.
+- Outra pasta: `JARVIS_COACH_PASTA=C:\caminho\coach-lol` no `.env`. Pra não abrir sozinho: `JARVIS_COACH_AUTO=0`.
+
 ## O que ele já faz
 
 | Pedido de exemplo | Ferramenta |
@@ -230,7 +285,9 @@ jarvis/
     ├── internet.py    # pesquisa e lê páginas
     ├── memoria.py     # anotações que ele lembra sempre
     ├── musica.py      # YouTube Music
-    └── lol.py         # partida de League of Legends + avisos
+    ├── lol.py         # partida de League of Legends + avisos
+    ├── coach.py       # ponte com o Coach LoL
+    └── agenda.py      # Google Agenda
 ```
 
 ## Criando uma ferramenta nova

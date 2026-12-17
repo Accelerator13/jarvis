@@ -11,6 +11,7 @@ Ver vozes:       python jarvis_voz.py --vozes
 Testar a voz:    python jarvis_voz.py --testar-voz [nome-da-voz]
 """
 
+import os
 import sys
 import time
 import unicodedata
@@ -148,6 +149,34 @@ def main(hud=None):
     lol.ao_alertar.append(lambda texto: dizer(texto))
     lol.iniciar_vigia()
 
+    # Coach LoL: só no modo HUD (o coach manda os avisos pro servidor do HUD)
+    from ferramentas import coach
+
+    porta = getattr(hud, "porta", None)
+    if isinstance(porta, int):
+        import queue
+        import threading
+
+        fila_coach = queue.Queue()
+
+        def falar_avisos_do_coach():
+            while True:
+                texto = fila_coach.get()
+                print(f"Coach: {texto}")
+                hud.coach(texto)
+                ouvido.pausar()
+                try:
+                    fala.falar(texto)
+                finally:
+                    ouvido.retomar()
+
+        threading.Thread(target=falar_avisos_do_coach, daemon=True).start()
+        coach.ao_falar.append(lambda texto, categoria: fila_coach.put(texto))
+        hud.ao_coach = coach.receber
+        coach.configurar(f"http://127.0.0.1:{porta}/coach")
+        if os.getenv("JARVIS_COACH_AUTO", "1") != "0" and coach.pasta_coach():
+            print(coach.iniciar())
+
     print("Aquecendo a IA...")
     hud.estado("iniciando", "Aquecendo a IA")
     try:
@@ -198,6 +227,7 @@ def main(hud=None):
         print("\nAté logo.")
         return True
     finally:
+        coach.parar()
         ouvido.fechar()
 
 
