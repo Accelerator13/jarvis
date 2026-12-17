@@ -1,0 +1,160 @@
+"""
+O cérebro: conversa com o modelo local (Ollama) e executa as ferramentas
+que ele pedir, em loop, até ele ter a resposta final.
+"""
+
+import json
+import logging
+import unicodedata
+from datetime import datetime
+
+import ollama
+
+import ferramentas
+from config import INSTRUCAO_VOZ, MODELO, PERSONALIDADE
+from ferramentas import memoria
+
+DIAS = ["segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado", "domingo"]
+
+logging.basicConfig(
+    filename="jarvis.log",
+    level=logging.INFO,
+    format="%(asctime)s %(message)s",
+    encoding="utf-8",
+)
+logging.getLogger("httpx").setLevel(logging.WARNING)  # tira o barulho do log
+
+AFIRMATIVOS = ("sim", "confirmo", "confirma", "confirmado", "pode", "manda", "faz", "faca", "ok",
+               "okay", "beleza", "isso", "claro", "positivo", "autorizo", "vai", "bora", "yes", "s")
+NEGATIVOS = ("nao", "cancela", "cancelar", "deixa", "esquece", "negativo", "para", "pare", "no")
+
+
+def _normalizar(texto):
+    texto = unicodedata.normalize("NFKD", (texto or "").lower())
+    texto = "".join(c for c in texto if not unicodedata.combining(c))
+    return " ".join("".join(c if c.isalnum() else " " for c in texto).split())
+
+
+def resposta_de_confirmacao(texto):
+    """'sim' -> True, 'não' -> False, qualquer outra coisa -> None (é um pedido novo)."""
+    palavras = _normalizar(texto).split()
+    if not palavras or len(palavras) > 6:
+        return None
+    if any(p in NEGATIVOS for p in palavras):
+        return False
+    if palavras[0] in AFIRMATIVOS or palavras[-1] in AFIRMATIVOS:
+        return True
+    return None
+
+
+MAX_HISTORICO = 30  # mensagens guardadas; acima disso as mais antigas são esquecidas
+
+
+class Cerebro:
+    def __init__(self, modo_voz=False):
+        self.historico = []
+        self.ao_usar_ferramenta = None  # o HUD mostra cada ferramenta usada
+        self.pendente = None  # ação perigosa esperando o seu "sim": (nome, argumentos, descrição)
+        self.sistema = PERSONALIDADE + (INSTRUCAO_VOZ if modo_voz else "")
+
+    def _sistema_agora(self):
+        """Personalidade + data/hora atual + anotações (montado a cada pedido)."""
+        agora = datetime.now()
+        return (f"{self.sistema}\n\nAgora é {DIAS[agora.weekday()]}, {agora:%d/%m/%Y}, {agora:%H:%M}."
+                f"{memoria.resumo_para_contexto()}")
+
+    def aquecer(self):
+        """Carrega o modelo na placa de vídeo antes do primeiro pedido."""
+        ollama.chat(model=MODELO, messages=[{"role": "user", "content": "oi"}],
+                    think=False, options={"num_predict": 1})
+
+    def _encurtar_historico(self):
+        if len(self.historico) <= MAX_HISTORICO:
+            return
+        self.historico = self.historico[-MAX_HISTORICO:]
+        # começa sempre num pedido do usuário, nunca no meio de uma chamada de ferramenta
+        while self.historico and not (
+            isinstance(self.historico[0], dict)
+            and self.historico[0].get("role") == "user"
+            and isinstance(self.historico[0].get("content"), str)
+        ):
+            self.historico.pop(0)
+
+    def _executar(self, nome, args):
+        saida = ferramentas.executar(nome, args)
+        logging.info("%s %s -> %s", nome, json.dumps(args, ensure_ascii=False), saida)
+        print(f"  ⚙ {nome}({args}) → {saida}")
+        if self.ao_usar_ferramenta:
+            self.ao_usar_ferramenta(nome, dict(args), saida)
+        return saida
+
+    def _responder_confirmacao(self, texto):
+        """Trata a resposta a um 'Confirma?'. Devolve None se não for uma resposta (pedido novo)."""
+        decisao = resposta_de_confirmacao(texto)
+        nome, args, descricao = self.pendente
+        self.pendente = None
+        if decisao is None:
+            logging.info("CONFIRMAÇÃO ignorada (pedido novo): %s", descricao)
+            return None
+        if decisao is False:
+            logging.info("CANCELADO pelo usuário: %s", descricao)
+            resposta = "Cancelado. Não mexi em nada."
+        else:
+            logging.info("CONFIRMADO pelo usuário: %s", descricao)
+            resposta = f"Feito. {self._executar(nome, args)}"
+        self.historico += [{"role": "user", "content": texto}, {"role": "assistant", "content": resposta}]
+        return resposta
+
+    def perguntar(self, texto):
+        if self.pendente:
+            resposta = self._responder_confirmacao(texto)
+            if resposta is not None:
+                return resposta
+
+        self._encurtar_historico()
+        self.historico.append({"role": "user", "content": texto})
+
+        for _ in range(8):  # limite de rodadas de ferramentas por pedido
+            resposta = ollama.chat(
+                model=MODELO,
+                messages=[{"role": "system", "content": self._sistema_agora()}] + self.historico,
+                tools=ferramentas.schemas(),
+                think=False,  # resposta mais rápida, sem o "pensamento" do Qwen3
+                options={"temperature": 0.3},
+            )
+            mensagem = resposta.message
+            self.historico.append(mensagem)
+
+            if not mensagem.tool_calls:
+                return (mensagem.content or "").strip()
+
+            pergunta = None
+            for chamada in mensagem.tool_calls:
+                nome = chamada.function.name
+                args = dict(chamada.function.arguments or {})
+
+                if pergunta:  # já tem uma ação esperando confirmação: não executa mais nada agora
+                    saida = "Não executado: aguardando a confirmação da ação anterior."
+                elif ferramentas.e_perigosa(nome):
+                    precisa, descricao = ferramentas.prever(nome, args)
+                    if precisa:
+                        # A IA NÃO consegue confirmar sozinha: só o próximo pedido do usuário confirma.
+                        self.pendente = (nome, args, descricao)
+                        pergunta = f"{descricao} Confirma?"
+                        logging.info("PEDINDO CONFIRMAÇÃO: %s %s", nome, json.dumps(args, ensure_ascii=False))
+                        saida = "Aguardando confirmação do usuário. A ação ainda NÃO foi executada."
+                    else:
+                        saida = descricao  # nada a fazer (ex.: pasta já organizada)
+                else:
+                    saida = self._executar(nome, args)
+                self.historico.append({"role": "tool", "content": saida, "tool_name": nome})
+
+            if pergunta:
+                self.historico.append({"role": "assistant", "content": pergunta})
+                return pergunta
+
+        return "Desculpe, me enrolei nesse pedido. Pode repetir de outro jeito?"
+
+    def limpar(self):
+        self.historico = []
+        self.pendente = None

@@ -1,0 +1,259 @@
+# Guia completo do J.A.R.V.I.S.
+
+> Voltar para o [README](../README.md)
+
+Assistente pessoal para Windows inspirado no Jarvis do Homem de Ferro. Você fala
+"Hey Jarvis", faz um pedido em linguagem natural e ele decide qual ferramenta usar,
+executa e responde falando. A IA roda 100% no seu PC via Ollama: grátis e sem chave de API.
+
+- **Fase 1 · modo texto:** `python main.py` (ou duplo clique em `Jarvis Texto.bat`)
+- **Fase 2 · modo voz:** `python jarvis_voz.py` (ou duplo clique em `Jarvis Voz.bat`)
+- **Fase 3 · HUD:** `python jarvis_hud.py` (ou duplo clique em `Jarvis HUD.bat`)
+- **Demonstração do HUD**, sem microfone e sem IA: `python jarvis_hud.py --demo` (`Jarvis HUD Demo.bat`)
+
+## Como instalar
+
+1. Instale o Python 3.11+ (marque "Add Python to PATH").
+2. Instale o Ollama em https://ollama.com e baixe o modelo (uns 5 GB, só uma vez):
+   ```
+   ollama pull qwen3:8b
+   ```
+3. Na pasta do projeto:
+   ```
+   python -m venv .venv
+   .venv\Scripts\activate
+   pip install -r requirements.txt
+   ```
+4. Ajuste o `.env` se quiser (modelo, cidade, seu nome, voz, microfone).
+
+Na primeira vez no modo voz ele baixa sozinho o modelo "Hey Jarvis" (alguns MB) e o
+Whisper `large-v3-turbo` (uns 1,6 GB). Depois disso, abre rápido.
+
+## Modo voz (Fase 2)
+
+```
+[microfone] → "Hey Jarvis" (openWakeWord) → bipe → grava até você parar de falar
+           → Whisper na GPU transforma em texto → Qwen3 decide e executa as ferramentas
+           → Edge TTS responde falando → 5 s pra continuar a conversa sem chamar de novo
+```
+
+- Diga **"Hey Jarvis"**, espere o bipe e fale o pedido.
+- Depois da resposta, você tem alguns segundos pra continuar falando sem repetir "Hey Jarvis".
+- Pra desligar: diga "pode desligar" ou "tchau, Jarvis".
+- Os lembretes também são falados quando disparam.
+
+| Peça | Tecnologia | Onde roda |
+|---|---|---|
+| Palavra de ativação | openWakeWord (`hey_jarvis`) | processador, leve |
+| Voz → texto | faster-whisper `large-v3-turbo` | placa de vídeo (cai pro processador se falhar) |
+| Cérebro | Qwen3 8B via Ollama | placa de vídeo |
+| Texto → voz | Edge TTS `pt-BR-AntonioNeural` | internet (sem internet usa a voz do Windows) |
+
+### Ajustes no `.env`
+
+| Variável | Pra que serve |
+|---|---|
+| `JARVIS_VOZ` | Voz da resposta. Veja todas com `python jarvis_voz.py --vozes` |
+| `JARVIS_TOM` | Tom da voz. `-6Hz` = mais grave; `-12Hz` = bem grave |
+| `JARVIS_VELOCIDADE` | Ritmo da fala. `-4%` = calmo, estilo Jarvis |
+| `JARVIS_EFEITO` | Efeito de "voz de IA" (eco curto e tom metálico). `0` desliga, `1` = forte |
+| `JARVIS_WHISPER` | Modelo do Whisper. Mais leve: `small` |
+| `JARVIS_LIMIAR` | Sensibilidade do "Hey Jarvis" (padrão 0.35). Mais baixo = ativa mais fácil |
+| `JARVIS_VOZ_MINIMA` | Volume mínimo pra contar como fala (padrão 180). Mais baixo = percebe voz mais baixa |
+| `JARVIS_SILENCIO` | Segundos de silêncio pra ele achar que você terminou (padrão 1.2) |
+| `JARVIS_MICROFONE` | Número do microfone. Veja a lista com `python jarvis_voz.py --microfones` |
+| `JARVIS_CONTINUACAO` | Segundos pra continuar a conversa depois da resposta |
+
+Pra ouvir como a voz está (sem efeito e com efeito), dê duplo clique em `Testar Voz.bat`
+ou rode `python jarvis_voz.py --testar-voz pt-BR-AntonioNeural`.
+
+### Se algo não funcionar
+
+- **Não ativa com "Hey Jarvis":** fale em inglês, "rêi djárvis", e baixe o `JARVIS_LIMIAR` pra 0.3.
+- **Ativa sozinho:** suba o `JARVIS_LIMIAR` pra 0.7.
+- **Ouve o microfone errado:** rode `python jarvis_voz.py --microfones` e coloque o número no `.env`.
+- **Aparece "Usando o processador":** o Whisper não achou as bibliotecas da NVIDIA. Rode de novo
+  `pip install -r requirements.txt`. Ele funciona mesmo assim, só um pouco mais devagar.
+
+## HUD (Fase 3)
+
+Interface estilo Homem de Ferro, aberta numa janela própria (pywebview), com o modo voz rodando por trás.
+
+- **Reator central** em Canvas: pulsa com a sua voz enquanto ouve, com a fala do Jarvis enquanto
+  responde, e fica âmbar e acelerado enquanto pensa.
+- **Telemetria ao vivo**: CPU, GPU, temperatura, VRAM, RAM e um gráfico dos últimos 90 segundos.
+- **Registro da conversa**: o que você disse, as ferramentas usadas e as respostas.
+- **Caixa de comando**: dá pra digitar em vez de falar (atalho: tecla `/`). `F11` = tela cheia.
+
+Como funciona por dentro:
+
+```
+Python (jarvis_voz.py) --eventos--> hud/servidor.py --Server-Sent Events--> hud/web/app.js
+                       <--comandos digitados (POST /comando)-------------------
+```
+
+O servidor só aceita conexões do próprio PC (127.0.0.1). Sem pywebview, o HUD abre no navegador
+em modo aplicativo (`python jarvis_hud.py --navegador`).
+
+## Fase 4: mais poderes, com confirmação
+
+| Pedido de exemplo | Ferramenta | Confirma? |
+|---|---|---|
+| "organiza meus downloads" / "organiza a área de trabalho" | `organizar_pasta` | ✅ |
+| "desfaz a organização" | `desfazer_organizacao` | ✅ |
+| "desliga o PC em 10 minutos" / "reinicia o PC" | `desligar_pc` | ✅ |
+| "cancela o desligamento" | `cancelar_desligamento` | |
+| "abre o projeto coach lol" | `abrir_projeto` (VS Code) | |
+| "quais projetos você conhece?" | `listar_projetos` | |
+| "abre a pasta downloads" | `abrir_pasta` | |
+| "tira um print" | `tirar_print` (salva em Imagens\Jarvis) | |
+| "resume o que eu copiei" / "traduz o que tá copiado" | `ler_area_transferencia` | |
+| "copia isso pra mim" | `copiar_texto` | |
+| "traz o Discord pra frente" / "minimiza o Brave" | `controlar_janela` | |
+| "mostra a área de trabalho" | `mostrar_area_de_trabalho` | |
+| "bloqueia o PC" | `bloquear_pc` | |
+| "modo jogo" / "modo estudo" | `executar_rotina` | |
+
+### Como funciona a confirmação
+
+Ferramentas marcadas com `perigosa=True` têm uma função `prever()` que **só simula** a ação.
+Quando a IA chama uma delas, o cérebro não executa: mostra a simulação
+("Vou mover 23 arquivos... Confirma?") e guarda a ação como pendente. Ela só roda se o
+**seu próximo pedido** for um "sim". "Não" cancela, e qualquer outro pedido descarta a ação.
+A IA não tem como confirmar sozinha. Tudo fica registrado no `jarvis.log`.
+
+- Organizar só **move** arquivos para subpastas: nada é apagado, nada é sobrescrito, e dá pra desfazer.
+- Atalhos, arquivos ocultos, downloads em andamento e arquivos mexidos nos últimos 2 minutos são ignorados.
+- Nenhuma ferramenta apaga arquivos.
+
+### Rotinas
+
+Edite o `rotinas.json` pra criar as suas. Cada passo é uma ferramenta do Jarvis:
+
+```json
+"modo jogo": [
+  {"ferramenta": "abrir_programa", "argumentos": {"nome": "discord"}, "esperar": 2},
+  {"ferramenta": "ajustar_volume", "argumentos": {"nivel": 40}}
+]
+```
+
+Por segurança, rotinas não podem usar ferramentas que pedem confirmação.
+
+### Projetos
+
+O Jarvis procura projetos na Área de Trabalho, em Documentos e em pastas comuns (`~/Projetos`,
+`~/source/repos`...). Pra adicionar outras: `JARVIS_PROJETOS=C:\caminho1;D:\caminho2` no `.env`.
+
+## Visão, internet e memória
+
+| Pedido de exemplo | Ferramenta |
+|---|---|
+| "o que tem na minha tela?" / "que erro é esse?" / "lê isso pra mim" | `ver_tela` (Qwen3-VL local) |
+| "quem ganhou o jogo do Flamengo?" / "qual o preço da RTX 5070?" | `pesquisar_na_internet` |
+| "anota que a reunião é sexta às 14h" | `anotar` |
+| "o que você tem anotado?" / "apaga a anotação 2" (confirma) | `ver_anotacoes`, `apagar_anotacao` |
+| "me avisa às 18h30 de ligar pro João" / "me lembra amanhã às 9h" | `criar_lembrete` |
+| "quais lembretes eu tenho?" / "cancela o lembrete 1" | `listar_lembretes`, `cancelar_lembrete` |
+
+- **Visão**: o print vai direto da memória pro modelo `qwen3-vl:4b`, que roda no seu PC. Nada é salvo
+  nem enviado pra internet. Os atalhos `.bat` baixam o modelo na primeira vez (3,3 GB).
+- **Internet**: busca no DuckDuckGo (sem chave de API) e lê o texto das 3 primeiras páginas.
+- **Memória**: fica em `memoria.json` e vai junto em toda conversa, então ele lembra mesmo depois de reiniciar.
+- **Lembretes**: ficam em `lembretes.json`. Se algum vencer com o Jarvis fechado, ele avisa ao abrir.
+- O Jarvis também sabe a data e a hora atuais em toda conversa.
+
+## Dia a dia: bandeja, atalho, música e LoL
+
+| Recurso | Como usar |
+|---|---|
+| **Ícone perto do relógio** | Clique pra mostrar/esconder o HUD. O X da janela só esconde: o Jarvis continua ouvindo. |
+| **Iniciar com o Windows** | Botão direito no ícone → "Iniciar com o Windows". Ele abre escondido na bandeja ao ligar o PC. |
+| **Tecla de atalho** | `Ctrl+Alt+J` faz ele ouvir na hora, sem "Hey Jarvis" (bom jogando ou com barulho). Também tem o botão de microfone no HUD. |
+| **YouTube Music** | "toca Linkin Park", "coloca Numb", "toca a playlist lofi pra estudar", "toca o álbum Meteora". |
+| **Modo LoL** | Na partida: "quanto ouro eu tenho?", "como tá a partida?", "quais itens o Yasuo tem?". Ele avisa sozinho 30 s antes do dragão e do Barão. |
+
+- Troque o atalho com `JARVIS_ATALHO=ctrl+shift+space` no `.env`.
+- Desligue os avisos do LoL com `JARVIS_ALERTAS_LOL=0`.
+- O modo LoL usa a **Live Client Data API**, a API local oficial do próprio jogo (`https://127.0.0.1:2999`),
+  só de leitura. Os tempos de dragão e Barão são estimativas pelas regras clássicas (ajustáveis em `ferramentas/lol.py`).
+- Música abre no navegador padrão já tocando, com "rádio" de músicas parecidas depois.
+  Pausar e pular continuam por voz ("pausa", "próxima").
+
+## O que ele já faz
+
+| Pedido de exemplo | Ferramenta |
+|---|---|
+| "abre o discord", "fecha o chrome" | `abrir_programa`, `fechar_programa` |
+| "quais programas você consegue abrir?" | `listar_programas` |
+| "pausa a música", "próxima" | `controlar_midia` |
+| "volume 30", "silencia" | `ajustar_volume` |
+| "pesquisa receita de lasanha no youtube" | `pesquisar` |
+| "que horas são?", "como tá o tempo?" | `hora_e_data`, `clima` |
+| "como tá o PC?" | `status_pc` (CPU, RAM, GPU via nvidia-smi, disco) |
+| "me lembra em 20 min de tirar a pizza" | `criar_lembrete`, `listar_lembretes` |
+
+Ele também encadeia: "abre o spotify e põe o volume em 40" chama duas ferramentas.
+Os programas são descobertos sozinhos pelo Menu Iniciar, Área de Trabalho e Microsoft Store.
+
+## Estrutura
+
+```
+jarvis/
+├── main.py            # modo texto
+├── jarvis_voz.py      # modo voz
+├── jarvis_hud.py      # HUD (janela) + modo voz
+├── hud/
+│   ├── servidor.py    # servidor local + eventos em tempo real
+│   ├── telemetria.py  # CPU, RAM e GPU
+│   ├── demo.py        # modo demonstração
+│   ├── bandeja.py     # ícone perto do relógio, iniciar com o Windows, atalho
+│   └── web/           # index.html, estilo.css, app.js
+├── cerebro.py         # conversa com o modelo local e executa as ferramentas
+├── config.py          # modelo, cidade, voz, personalidade
+├── voz/
+│   ├── ouvido.py      # microfone, "Hey Jarvis" e gravação do comando
+│   ├── transcricao.py # Whisper
+│   ├── fala.py        # Edge TTS (+ voz do Windows offline)
+│   └── gpu.py         # deixa as bibliotecas da NVIDIA visíveis
+└── ferramentas/
+    ├── registro.py    # decorador @ferramenta
+    ├── programas.py   # acha e abre qualquer programa instalado
+    ├── midia.py
+    ├── web.py
+    ├── info.py
+    ├── lembretes.py
+    ├── pastas.py      # abrir, organizar e desfazer (Fase 4)
+    ├── projetos.py    # abrir projetos no VS Code
+    ├── sistema.py     # print, área de transferência, janelas, energia
+    ├── rotinas.py     # várias ações com um comando (rotinas.json)
+    ├── visao.py       # olha a tela com o Qwen3-VL
+    ├── internet.py    # pesquisa e lê páginas
+    ├── memoria.py     # anotações que ele lembra sempre
+    ├── musica.py      # YouTube Music
+    └── lol.py         # partida de League of Legends + avisos
+```
+
+## Criando uma ferramenta nova
+
+```python
+from .registro import ferramenta
+
+@ferramenta(
+    "Descrição clara do que faz (o modelo lê isso pra decidir quando usar).",
+    {"param": {"type": "string", "description": "..."}},
+    ["param"],
+)
+def minha_ferramenta(param):
+    ...
+    return "texto com o resultado"
+```
+
+Depois importe o módulo em `ferramentas/__init__.py`. Funciona nos dois modos.
+
+## Segurança
+
+- Toda ação fica registrada em `jarvis.log`.
+- Nenhuma ferramenta apaga arquivos. As que movem arquivos ou desligam o PC pedem confirmação.
+- Fechar programas nunca mexe em processos do Windows nem no próprio Jarvis/Ollama.
+- O microfone só "escuta de verdade" depois do "Hey Jarvis"; antes disso nada é gravado nem transcrito.
+

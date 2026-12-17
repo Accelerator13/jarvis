@@ -1,0 +1,23 @@
+{
+  "_como_usar": "Cada rotina é uma lista de passos. 'ferramenta' é o nome de uma ferramenta do Jarvis e 'argumentos' são os dados dela. 'esperar' (opcional) são segundos de pausa depois do passo. Diga: 'Jarvis, modo jogo'.",
+
+  "modo jogo": [
+    {"ferramenta": "fechar_programa", "argumentos": {"nome": "brave"}},
+    {"ferramenta": "abrir_programa", "argumentos": {"nome": "discord"}, "esperar": 2},
+    {"ferramenta": "abrir_programa", "argumentos": {"nome": "league of legends"}},
+    {"ferramenta": "ajustar_volume", "argumentos": {"nivel": 40}}
+  ],
+
+  "modo estudo": [
+    {"ferramenta": "fechar_programa", "argumentos": {"nome": "discord"}},
+    {"ferramenta": "abrir_programa", "argumentos": {"nome": "navegador"}, "esperar": 1},
+    {"ferramenta": "ajustar_volume", "argumentos": {"nivel": 20}},
+    {"ferramenta": "criar_lembrete", "argumentos": {"minutos": 50, "texto": "fazer uma pausa de 10 minutos"}}
+  ],
+
+  "modo trabalho": [
+    {"ferramenta": "abrir_projeto", "argumentos": {"nome": "jarvis"}, "esperar": 1},
+    {"ferramenta": "abrir_programa", "argumentos": {"nome": "navegador"}},
+    {"ferramenta": "status_pc", "argumentos": {}}
+  ]
+}

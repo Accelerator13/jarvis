@@ -1,0 +1,12 @@
+# ambiente e configuração pessoal
+.venv/
+.env
+env
+__pycache__/
+
+# dados pessoais do Jarvis (ficam só no seu PC)
+jarvis.log
+*.log
+memoria.json
+lembretes.json
+ultima_organizacao.json

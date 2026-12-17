@@ -1,0 +1,412 @@
+/* =========================================================
+   J.A.R.V.I.S. · HUD
+   Recebe eventos do Python (Server-Sent Events) e desenha:
+   reator animado, telemetria, registro da conversa.
+   ========================================================= */
+
+const $ = (id) => document.getElementById(id);
+
+const PILULA = {
+  iniciando: "Inicializando",
+  aguardando: "Em espera",
+  ouvindo: "Ouvindo",
+  transcrevendo: "Processando",
+  pensando: "Pensando",
+  falando: "Falando",
+};
+
+const estado = {
+  atual: "iniciando",
+  nivelAlvo: 0,      // 0..1 vindo do microfone ou da fala
+  nivel: 0,          // suavizado
+  fala: null,        // { valores, passo, inicio }
+  cor: [79, 216, 255],
+  ultimoNivelMic: 0,
+};
+
+/* ---------------- relógio ---------------- */
+function atualizarRelogio() {
+  const agora = new Date();
+  $("hora").textContent = agora.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+  $("data").textContent = agora.toLocaleDateString("pt-BR", {
+    weekday: "long", day: "2-digit", month: "long",
+  });
+}
+atualizarRelogio();
+setInterval(atualizarRelogio, 1000);
+
+/* ---------------- cores por estado ---------------- */
+function corDoEstado(nome) {
+  if (nome === "pensando" || nome === "transcrevendo") return [255, 181, 71];
+  if (nome === "erro") return [255, 84, 104];
+  return [79, 216, 255];
+}
+
+function mudarEstado(evento) {
+  estado.atual = evento.estado;
+  document.body.dataset.estado = evento.estado;
+  $("pilula-texto").textContent = PILULA[evento.estado] || evento.estado;
+  $("estado-titulo").textContent = evento.texto || PILULA[evento.estado] || "";
+  if (evento.estado === "aguardando") {
+    estado.fala = null;
+    setTimeout(() => { if (estado.atual === "aguardando") $("legenda").textContent = ""; }, 4000);
+  }
+  if (evento.estado === "ouvindo" || evento.estado === "transcrevendo") $("legenda").textContent = "";
+  if (evento.texto && evento.texto.startsWith("Erro")) document.body.dataset.estado = "erro";
+}
+
+/* ---------------- registro da conversa ---------------- */
+const registro = $("registro");
+
+function limparRegistro() {
+  registro.innerHTML = '<li class="vazio">Nenhuma conversa ainda. Diga "Hey Jarvis" ou digite abaixo.</li>';
+}
+limparRegistro();
+
+function adicionar(classe, html, animarTexto) {
+  registro.querySelector(".vazio")?.remove();
+  const pertoDoFim = registro.scrollHeight - registro.scrollTop - registro.clientHeight < 80;
+  const li = document.createElement("li");
+  li.className = classe;
+  li.innerHTML = html;
+  registro.appendChild(li);
+  while (registro.children.length > 120) registro.firstElementChild.remove();
+  if (animarTexto) maquinaDeEscrever(li.querySelector(".texto"), animarTexto);
+  if (pertoDoFim) registro.scrollTop = registro.scrollHeight;
+}
+
+function maquinaDeEscrever(elemento, texto) {
+  const passo = Math.max(1, Math.ceil(texto.length / 90));
+  let i = 0;
+  const timer = setInterval(() => {
+    i += passo;
+    elemento.textContent = texto.slice(0, i);
+    registro.scrollTop = registro.scrollHeight;
+    if (i >= texto.length) clearInterval(timer);
+  }, 22);
+}
+
+const escapar = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+function rotulo(nome, hora) {
+  return `<div class="rotulo"><span>${nome}</span><span>${escapar(hora || "")}</span></div>`;
+}
+
+/* ---------------- telemetria ---------------- */
+const historico = { cpu: [], gpu: [] };
+const PONTOS = 60; // 60 × 1,5 s = 90 s
+
+function medidor(id, valor, quente = 999, critico = 999) {
+  const el = $(id);
+  const v = Math.max(0, Math.min(100, valor));
+  el.style.setProperty("--v", v.toFixed(1));
+  el.querySelector("b").textContent = Math.round(valor);
+  el.classList.toggle("quente", valor >= quente && valor < critico);
+  el.classList.toggle("critico", valor >= critico);
+}
+
+function barra(id, usado, total) {
+  const el = $(id);
+  el.style.setProperty("--v", total ? ((usado / total) * 100).toFixed(1) : 0);
+  el.querySelector("em").textContent = `${usado.toFixed(1)} / ${total.toFixed(1)} GB`;
+}
+
+function atualizarTelemetria(t) {
+  medidor("m-cpu", t.cpu, 80, 95);
+  barra("b-ram", t.ram_usada, t.ram_total);
+  historico.cpu.push(t.cpu);
+  if (t.gpu) {
+    medidor("m-gpu", t.gpu.uso, 85, 97);
+    medidor("m-temp", t.gpu.temp, 75, 85);
+    barra("b-vram", t.gpu.vram_usada, t.gpu.vram_total);
+    $("gpu-nome").textContent = t.gpu.nome;
+    historico.gpu.push(t.gpu.uso);
+  }
+  for (const k of ["cpu", "gpu"]) while (historico[k].length > PONTOS) historico[k].shift();
+  desenharHistorico();
+}
+
+const canvasHist = $("historico");
+function desenharHistorico() {
+  const dpr = window.devicePixelRatio || 1;
+  const w = canvasHist.clientWidth, h = canvasHist.clientHeight;
+  if (!w || !h) return;
+  canvasHist.width = w * dpr; canvasHist.height = h * dpr;
+  const c = canvasHist.getContext("2d");
+  c.scale(dpr, dpr);
+  c.strokeStyle = "rgba(79,216,255,0.08)";
+  c.lineWidth = 1;
+  for (const p of [0.25, 0.5, 0.75]) {
+    c.beginPath(); c.moveTo(0, h * p + 0.5); c.lineTo(w, h * p + 0.5); c.stroke();
+  }
+  const linha = (dados, cor, preencher) => {
+    if (dados.length < 2) return;
+    const x = (i) => w - (dados.length - 1 - i) * (w / (PONTOS - 1));
+    const y = (v) => h - 2 - (Math.min(100, v) / 100) * (h - 4);
+    c.beginPath();
+    dados.forEach((v, i) => (i ? c.lineTo(x(i), y(v)) : c.moveTo(x(i), y(v))));
+    c.strokeStyle = cor; c.lineWidth = 1.6; c.lineJoin = "round"; c.stroke();
+    if (preencher) {
+      c.lineTo(x(dados.length - 1), h); c.lineTo(x(0), h); c.closePath();
+      const g = c.createLinearGradient(0, 0, 0, h);
+      g.addColorStop(0, "rgba(79,216,255,0.22)"); g.addColorStop(1, "rgba(79,216,255,0)");
+      c.fillStyle = g; c.fill();
+    }
+  };
+  linha(historico.cpu, "#4fd8ff", true);
+  linha(historico.gpu, "#ffb547", false);
+}
+window.addEventListener("resize", desenharHistorico);
+
+/* ---------------- eventos do Python ---------------- */
+function tratar(evento) {
+  switch (evento.tipo) {
+    case "estado":
+      mudarEstado(evento);
+      break;
+    case "usuario":
+      adicionar("usuario", rotulo("Você", evento.hora) + `<div class="texto">${escapar(evento.texto)}</div>`);
+      $("legenda").textContent = `“${evento.texto}”`;
+      break;
+    case "resposta":
+      adicionar("resposta", rotulo("Jarvis", evento.hora) + '<div class="texto"></div>', evento.texto);
+      $("legenda").textContent = evento.texto;
+      break;
+    case "ferramenta": {
+      const args = Object.entries(evento.argumentos || {}).map(([k, v]) => `${k}=${v}`).join(", ");
+      adicionar("ferramenta", `⚙ ${escapar(evento.nome)}(${escapar(args)})<br><span>→ ${escapar(evento.resultado)}</span>`);
+      break;
+    }
+    case "aviso":
+      adicionar("aviso", `⚠ ${escapar(evento.texto)}`);
+      break;
+    case "nivel":
+      estado.nivelAlvo = evento.valor;
+      estado.ultimoNivelMic = performance.now();
+      break;
+    case "fala":
+      estado.fala = { valores: evento.envelope, passo: evento.passo, inicio: performance.now() };
+      break;
+    case "telemetria":
+      atualizarTelemetria(evento);
+      break;
+  }
+}
+
+function conectar() {
+  const fonte = new EventSource("/eventos");
+  fonte.onopen = () => {
+    document.body.classList.remove("desconectado");
+    limparRegistro(); // o servidor reenvia a conversa toda ao conectar
+  };
+  fonte.onmessage = (m) => {
+    try { tratar(JSON.parse(m.data)); } catch (e) { console.error(e); }
+  };
+  fonte.onerror = () => {
+    document.body.classList.add("desconectado");
+    $("pilula-texto").textContent = "Reconectando";
+  };
+}
+conectar();
+
+/* ---------------- comando digitado ---------------- */
+$("form-comando").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const campo = $("comando");
+  const texto = campo.value.trim();
+  if (!texto) return;
+  campo.value = "";
+  try {
+    await fetch("/comando", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ texto }) });
+  } catch {
+    adicionar("aviso", "⚠ Não consegui enviar o comando.");
+  }
+});
+
+$("btn-falar").addEventListener("click", () => {
+  fetch("/ativar", { method: "POST" }).catch(() => adicionar("aviso", "⚠ Não consegui ativar o microfone."));
+});
+
+document.addEventListener("keydown", (e) => {
+  if (e.key === "F11") {
+    e.preventDefault();
+    if (window.pywebview?.api?.tela_cheia) window.pywebview.api.tela_cheia();
+    else if (!document.fullscreenElement) document.documentElement.requestFullscreen?.();
+    else document.exitFullscreen?.();
+  } else if (e.key === "/" && document.activeElement !== $("comando")) {
+    e.preventDefault();
+    $("comando").focus();
+  }
+});
+
+/* =========================================================
+   Reator
+   ========================================================= */
+const reator = $("reator");
+const ctx = reator.getContext("2d");
+const reduzirMovimento = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+function ajustarReator() {
+  const dpr = window.devicePixelRatio || 1;
+  reator.width = reator.clientWidth * dpr;
+  reator.height = reator.clientHeight * dpr;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+window.addEventListener("resize", ajustarReator);
+ajustarReator();
+
+const rgba = (a) => `rgba(${estado.cor[0]},${estado.cor[1]},${estado.cor[2]},${a})`;
+const ruido = (i, t) => 0.5 + 0.5 * Math.sin(i * 12.9898 + t * 3.1) * Math.cos(i * 4.1414 - t * 2.3);
+
+function nivelDaFala(agora) {
+  const f = estado.fala;
+  if (!f) return null;
+  const i = Math.floor((agora - f.inicio) / 1000 / f.passo);
+  if (i >= f.valores.length) { estado.fala = null; return 0; }
+  return f.valores[Math.max(0, i)];
+}
+
+function arco(r, a0, a1, largura, alfa) {
+  ctx.beginPath();
+  ctx.arc(0, 0, r, a0, a1);
+  ctx.lineWidth = largura;
+  ctx.strokeStyle = rgba(alfa);
+  ctx.stroke();
+}
+
+function desenhar(agora) {
+  const t = reduzirMovimento ? 0 : agora / 1000;
+  const w = reator.clientWidth, h = reator.clientHeight;
+  const R = Math.min(w, h) * 0.45;
+
+  // cor muda suavemente entre estados
+  const alvo = corDoEstado(document.body.dataset.estado);
+  estado.cor = estado.cor.map((c, i) => c + (alvo[i] - c) * 0.08);
+
+  // nível: fala > microfone > respiração
+  let alvoNivel = 0;
+  const falaAgora = estado.atual === "falando" ? nivelDaFala(agora) : null;
+  if (falaAgora !== null) alvoNivel = falaAgora;
+  else if (estado.atual === "ouvindo" && agora - estado.ultimoNivelMic < 400) alvoNivel = estado.nivelAlvo;
+  estado.nivel += (alvoNivel - estado.nivel) * (alvoNivel > estado.nivel ? 0.45 : 0.12);
+  const n = estado.nivel;
+
+  const ocupado = estado.atual === "pensando" || estado.atual === "transcrevendo";
+  const velocidade = ocupado ? 4 : estado.atual === "iniciando" ? 2 : 1;
+  const respiracao = 0.5 + 0.5 * Math.sin(t * 1.4);
+  const energia = estado.atual === "aguardando" ? 0.35 + respiracao * 0.1
+    : ocupado ? 0.6 + 0.15 * Math.sin(t * 6)
+    : estado.atual === "iniciando" ? 0.3 + 0.2 * Math.abs(Math.sin(t * 3))
+    : 0.45 + n * 0.55;
+
+  ctx.clearRect(0, 0, w, h);
+  ctx.save();
+  ctx.translate(w / 2, h / 2);
+  ctx.globalCompositeOperation = "lighter";
+
+  // halo
+  const halo = ctx.createRadialGradient(0, 0, R * 0.1, 0, 0, R * 1.15);
+  halo.addColorStop(0, rgba(0.16 * energia + 0.05));
+  halo.addColorStop(0.5, rgba(0.05 * energia));
+  halo.addColorStop(1, rgba(0));
+  ctx.fillStyle = halo;
+  ctx.beginPath(); ctx.arc(0, 0, R * 1.15, 0, Math.PI * 2); ctx.fill();
+
+  // 1) régua externa
+  ctx.save();
+  ctx.rotate(t * 0.04 * velocidade);
+  for (let i = 0; i < 180; i++) {
+    const a = (i / 180) * Math.PI * 2;
+    const longo = i % 15 === 0;
+    const r0 = R * (longo ? 0.95 : 0.975);
+    ctx.beginPath();
+    ctx.moveTo(Math.cos(a) * r0, Math.sin(a) * r0);
+    ctx.lineTo(Math.cos(a) * R, Math.sin(a) * R);
+    ctx.lineWidth = longo ? 2 : 1;
+    ctx.strokeStyle = rgba(longo ? 0.55 : 0.25);
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  // 2) arcos que giram ao contrário
+  ctx.save();
+  ctx.rotate(-t * 0.15 * velocidade);
+  for (let i = 0; i < 3; i++) {
+    const a = (i / 3) * Math.PI * 2;
+    arco(R * 0.9, a, a + 1.25, 2, 0.6);
+    arco(R * 0.885, a + 1.4, a + 1.55, 6, 0.5);
+  }
+  ctx.restore();
+
+  // 3) anel segmentado com varredura
+  const segs = 60;
+  const varredura = (t * 0.9 * velocidade) % (Math.PI * 2);
+  for (let i = 0; i < segs; i++) {
+    const a0 = (i / segs) * Math.PI * 2;
+    const a1 = a0 + (Math.PI * 2) / segs * 0.7;
+    let dist = Math.abs(((a0 - varredura + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
+    const brilho = Math.max(0, 1 - dist / 0.9);
+    arco(R * 0.8, a0, a1, R * 0.035, 0.12 + brilho * 0.5 * energia);
+  }
+
+  // 4) barras de áudio
+  const barras = 128;
+  const base = R * 0.62;
+  for (let i = 0; i < barras; i++) {
+    const a = (i / barras) * Math.PI * 2 - Math.PI / 2;
+    const parado = 0.04 + 0.03 * Math.sin(i * 0.4 + t * 2);
+    const v = Math.max(parado, n * (0.35 + 0.65 * ruido(i, t)));
+    const len = R * 0.018 + v * R * 0.13;
+    ctx.beginPath();
+    ctx.moveTo(Math.cos(a) * base, Math.sin(a) * base);
+    ctx.lineTo(Math.cos(a) * (base + len), Math.sin(a) * (base + len));
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = rgba(0.35 + v * 0.6);
+    ctx.stroke();
+  }
+
+  // 5) anéis internos
+  arco(R * 0.56, 0, Math.PI * 2, 1, 0.35);
+  ctx.save();
+  ctx.rotate(t * (ocupado ? 2.4 : 0.5));
+  arco(R * 0.5, 0, Math.PI * 0.7, 3, 0.75);
+  arco(R * 0.5, Math.PI, Math.PI * 1.7, 3, 0.75);
+  ctx.restore();
+  ctx.save();
+  ctx.rotate(-t * (ocupado ? 1.6 : 0.3));
+  arco(R * 0.455, 0.3, 1.2, 1.5, 0.5);
+  arco(R * 0.455, 2.4, 3.6, 1.5, 0.5);
+  arco(R * 0.455, 4.5, 5.6, 1.5, 0.5);
+  ctx.restore();
+
+  // 6) bobinas ao redor do núcleo
+  const bobinas = 10;
+  for (let i = 0; i < bobinas; i++) {
+    const a = (i / bobinas) * Math.PI * 2 + t * 0.1;
+    const larg = (Math.PI * 2) / bobinas * 0.62;
+    ctx.beginPath();
+    ctx.arc(0, 0, R * 0.4, a, a + larg);
+    ctx.arc(0, 0, R * 0.28, a + larg, a, true);
+    ctx.closePath();
+    ctx.fillStyle = rgba(0.1 + energia * 0.28);
+    ctx.fill();
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = rgba(0.45 + energia * 0.3);
+    ctx.stroke();
+  }
+
+  // 7) núcleo
+  const raioNucleo = R * (0.22 + n * 0.035);
+  const nucleo = ctx.createRadialGradient(0, 0, 0, 0, 0, raioNucleo * 1.5);
+  nucleo.addColorStop(0, `rgba(255,255,255,${0.75 + energia * 0.25})`);
+  nucleo.addColorStop(0.25, rgba(0.85));
+  nucleo.addColorStop(0.6, rgba(0.25 * energia + 0.1));
+  nucleo.addColorStop(1, rgba(0));
+  ctx.fillStyle = nucleo;
+  ctx.beginPath(); ctx.arc(0, 0, raioNucleo * 1.5, 0, Math.PI * 2); ctx.fill();
+  arco(raioNucleo * 0.78, 0, Math.PI * 2, 2, 0.8);
+
+  ctx.restore();
+  requestAnimationFrame(desenhar);
+}
+requestAnimationFrame(desenhar);

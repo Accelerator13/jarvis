@@ -1,0 +1,35 @@
+# Fase 1
+ollama
+python-dotenv
+psutil
+pyautogui
+pycaw
+comtypes
+requests
+plyer
+
+# Fase 2 - voz
+openwakeword==0.6.0
+faster-whisper
+sounddevice
+edge-tts
+pyttsx3
+
+# Fase 3 - HUD (janela própria)
+pywebview
+
+# Fase 4 - print da tela
+Pillow
+
+# Bloco 1 - pesquisa na internet
+ddgs
+trafilatura
+
+# Bloco 2 - bandeja, atalho e música
+pystray
+keyboard
+ytmusicapi
+
+# Fase 2 - Whisper na placa de vídeo NVIDIA (uns 1,5 GB de download)
+nvidia-cublas-cu12
+nvidia-cudnn-cu12==9.*

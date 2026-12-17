@@ -1,0 +1,55 @@
+"""
+Transforma a fala em texto com o Whisper, rodando na placa de vídeo
+(ou no processador, se a placa não estiver disponível).
+"""
+
+import os
+import re
+import warnings
+
+os.environ.setdefault("HF_HUB_DISABLE_SYMLINKS_WARNING", "1")
+os.environ.setdefault("HF_HUB_DISABLE_PROGRESS_BARS", "0")
+warnings.filterwarnings("ignore", module="huggingface_hub")
+
+from .gpu import preparar_cuda
+
+preparar_cuda()
+
+from faster_whisper import WhisperModel  # noqa: E402
+
+# Frases que o Whisper às vezes "inventa" quando escuta só barulho
+ALUCINACOES = re.compile(
+    r"(legendas? (pela|por)|amara\.org|inscreva-se|obrigad[oa] por assistir|^\W*$)",
+    re.IGNORECASE,
+)
+
+DICA = ("Jarvis, abre o Discord, Spotify, Valorant, YouTube, Google, volume, "
+        "lembrete, minutos, clima, status do PC.")
+
+
+class Transcritor:
+    def __init__(self, modelo="large-v3-turbo"):
+        print(f"Carregando o Whisper ({modelo})... na primeira vez ele baixa o modelo, aguarde.")
+        try:
+            self.modelo = WhisperModel(modelo, device="cuda", compute_type="int8_float16")
+            self.dispositivo = "GPU"
+        except Exception as erro:
+            print(f"Não consegui usar a GPU ({erro}).")
+            print("Usando o processador com um modelo menor. Veja o README para ativar a GPU.")
+            self.modelo = WhisperModel("small", device="cpu", compute_type="int8")
+            self.dispositivo = "CPU"
+        print(f"Whisper pronto na {self.dispositivo}.")
+
+    def transcrever(self, audio):
+        segmentos, _ = self.modelo.transcribe(
+            audio,
+            language="pt",
+            beam_size=5,
+            vad_filter=True,
+            initial_prompt=DICA,
+            condition_on_previous_text=False,
+        )
+        texto = " ".join(s.text.strip() for s in segmentos).strip()
+        if not texto or ALUCINACOES.search(texto):
+            return ""
+        return texto
