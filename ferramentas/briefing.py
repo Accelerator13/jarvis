@@ -19,13 +19,20 @@ ARQUIVO_ESTADO = Path(__file__).resolve().parent.parent / "estado.json"
 RSS_NOTICIAS = "https://g1.globo.com/rss/g1/"
 
 
+def _irrelevante(titulo):
+    """Manchetes que não servem para um resumo falado (resultado de loteria etc.)."""
+    t = titulo.lower()
+    return any(p in t for p in ("loteria", "mega-sena", "quina", "lotofácil", "lotomania",
+                                "dupla sena", "timemania", "dia de sorte", "+milionária"))
+
+
 def _noticias(quantidade=4):
     """Manchetes do g1 (RSS público). Se falhar, tenta o DuckDuckGo Notícias."""
     try:
         r = requests.get(RSS_NOTICIAS, timeout=8, headers={"User-Agent": "Mozilla/5.0 Jarvis"})
         itens = ET.fromstring(r.content).findall(".//item")
         titulos = [i.findtext("title", "").strip() for i in itens]
-        titulos = [t for t in titulos if t][:quantidade]
+        titulos = [t for t in titulos if t and not _irrelevante(t)][:quantidade]
         if titulos:
             return titulos
     except Exception:
@@ -34,7 +41,8 @@ def _noticias(quantidade=4):
         from ddgs import DDGS
 
         return [n["title"] for n in DDGS().news("Brasil", region="br-pt", timelimit="d",
-                                                 max_results=quantidade)]
+                                                 max_results=quantidade + 3)
+                if not _irrelevante(n["title"])][:quantidade]
     except Exception:
         return []
 
@@ -53,7 +61,8 @@ def _lembretes_de_hoje():
 
 @ferramenta(
     "Resumo do dia: data, clima, compromissos de hoje, lembretes e principais notícias. "
-    "Use quando o usuário disser 'bom dia', 'resumo do dia', 'como vai ser meu dia' ou parecido.",
+    "Use quando o usuário disser 'bom dia', 'boa tarde', 'boa noite, me atualiza', 'resumo do dia', "
+    "'como vai ser meu dia' ou parecido. Para só o clima ('vai chover?'), use clima.",
 )
 def resumo_do_dia():
     from . import agenda, info
@@ -82,8 +91,11 @@ def resumo_do_dia():
     noticias = _noticias()
     if noticias:
         partes.append("Manchetes: " + " | ".join(noticias))
-    partes.append("(Fale esse resumo de forma natural e animada, em até seis frases curtas, "
-                  "começando com um bom-dia. Das manchetes, cite só as duas mais relevantes.)")
+    hora = datetime.now().hour
+    saudacao = "Bom dia" if 5 <= hora < 12 else "Boa tarde" if 12 <= hora < 18 else "Boa noite"
+    partes.append(f"(Fale esse resumo de forma natural, em até seis frases curtas, começando com "
+                  f"'{saudacao}' (é a saudação certa para agora, {hora}h). "
+                  "Das manchetes, cite só as duas mais relevantes.)")
     return "\n".join(partes)
 
 
