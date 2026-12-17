@@ -16,6 +16,8 @@ VELOCIDADE_FALA = os.getenv("JARVIS_VELOCIDADE", "-4%")         # mais calmo, es
 TOM_FALA = os.getenv("JARVIS_TOM", "-6Hz")                      # negativo = mais grave
 EFEITO_IA = float(os.getenv("JARVIS_EFEITO", "0.6"))            # 0 = voz pura, 1 = efeito forte
 WHISPER_MODELO = os.getenv("JARVIS_WHISPER", "large-v3-turbo")  # mais leve: small
+BOM_DIA = os.getenv("JARVIS_BOM_DIA", "1") != "0"                # resumo do dia automático de manhã
+ATIVACAO_PT = os.getenv("JARVIS_ATIVACAO_PT", "1") != "0"        # chamar por "Jarvis" em português
 LIMIAR_ATIVACAO = float(os.getenv("JARVIS_LIMIAR", "0.35"))      # "Hey Jarvis": mais baixo = mais sensível
 LIMIAR_VOZ_MINIMO = float(os.getenv("JARVIS_VOZ_MINIMA", "180"))  # volume mínimo pra contar como fala
 SILENCIO_FIM = float(os.getenv("JARVIS_SILENCIO", "1.2"))         # segundos de silêncio pra encerrar

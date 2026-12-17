@@ -14,3 +14,14 @@ coach.log
 celular.token
 google_credentials.json
 google_token.json
+estado.json
+
+# casa inteligente (chaves dos aparelhos Tuya)
+devices.json
+snapshot.json
+tinytuya.json
+tuya-raw.json
+
+# carreira (dados pessoais)
+curriculo.json
+vagas.json

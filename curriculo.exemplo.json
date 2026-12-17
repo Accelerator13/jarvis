@@ -1,0 +1,48 @@
+{
+  "_como_usar": "Copie este arquivo como curriculo.json (na mesma pasta) e troque pelos seus dados. Ele fica só no seu PC (está no .gitignore).",
+  "nome": "Seu Nome Completo",
+  "titulo": "Desenvolvedor Front-end Júnior",
+  "contato": [
+    "Sua Cidade, UF | (00) 00000-0000 | seu.email@exemplo.com",
+    "linkedin.com/in/seu-perfil | github.com/seu-usuario"
+  ],
+  "resumo": "Escreva aqui 3 ou 4 frases sobre você: o que estuda, com o que trabalha e o que procura. O Jarvis reescreve este resumo para cada vaga, usando só o que está neste arquivo.",
+  "competencias": {
+    "Front-end": [
+      "HTML",
+      "CSS",
+      "JavaScript",
+      "React"
+    ],
+    "Ferramentas": [
+      "Git",
+      "GitHub",
+      "VS Code"
+    ]
+  },
+  "projetos": [
+    {
+      "nome": "Nome do projeto",
+      "link": "link-do-projeto.com",
+      "descricao": [
+        "O que o projeto faz e com quais tecnologias (uma linha por tópico)."
+      ]
+    }
+  ],
+  "experiencias": [
+    {
+      "cargo": "Cargo",
+      "empresa": "Empresa",
+      "periodo": "Jan/2024 – Atual",
+      "descricao": [
+        "O que você fazia e resultados."
+      ]
+    }
+  ],
+  "formacao": [
+    "Curso, Instituição (cursando)"
+  ],
+  "idiomas": [
+    "Inglês intermediário"
+  ]
+}

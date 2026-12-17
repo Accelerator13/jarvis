@@ -4,7 +4,7 @@
 
 **Assistente pessoal por voz para Windows, inspirado no Jarvis do Homem de Ferro, com IA rodando 100% local.**
 
-Você diz *"Hey Jarvis"*, faz um pedido em português e ele entende, decide o que fazer, executa no PC e responde falando.
+Você diz *"Jarvis, que horas são?"* e ele entende, decide o que fazer, executa no PC e responde falando.
 
 ![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
 ![Ollama](https://img.shields.io/badge/IA_local-Ollama-000000?logo=ollama&logoColor=white)
@@ -24,7 +24,7 @@ Você diz *"Hey Jarvis"*, faz um pedido em português e ele entende, decide o qu
 
 - 🧠 **IA 100% local e gratuita**: Qwen3 8B via Ollama, rodando numa RTX 3060. Sem chave de API, sem mensalidade, funciona offline.
 - 🎙 **Conversa por voz em português**: palavra de ativação "Hey Jarvis", reconhecimento com Whisper na GPU e resposta falada com voz neural e efeito de "voz de IA".
-- 🛠 **43 ferramentas por tool calling**: o modelo decide sozinho qual chamar e encadeia várias num pedido só ("abre o Discord e põe o volume em 40").
+- 🛠 **54 ferramentas por tool calling**: o modelo decide sozinho qual chamar e encadeia várias num pedido só ("abre o Discord e põe o volume em 40").
 - 👁 **Enxerga a tela**: "que erro é esse no VS Code?" tira um print e analisa com um modelo de visão local (Qwen3-VL). O print não sai do PC.
 - 🌐 **Pesquisa na internet**: busca, lê as páginas e responde com informação atual.
 - 🖥 **HUD estilo Homem de Ferro**: reator animado em Canvas que reage à voz, telemetria ao vivo de CPU, GPU e RAM, e registro da conversa.
@@ -38,13 +38,17 @@ Você diz *"Hey Jarvis"*, faz um pedido em português e ele entende, decide o qu
 | **Música** | "toca Linkin Park", "toca a playlist lofi pra estudar", "pausa", "próxima", "volume 30" |
 | **Visão** | "o que tem na minha tela?", "que erro é esse?", "lê isso pra mim" |
 | **Internet** | "quem ganhou o jogo ontem?", "qual o preço da RTX 5070?" |
+| **Bom dia** | ao ligar o PC de manhã, ele fala sozinho o clima, a agenda, os lembretes e as notícias do dia |
 | **Memória e lembretes** | "anota que a reunião é sexta", "me avisa às 18h30 de ligar pro João" |
 | **Google Agenda** | "o que eu tenho amanhã?", "como tá minha semana?", "marca dentista sexta às 14h" *(com confirmação)* |
 | **Arquivos** *(com confirmação)* | "organiza meus downloads", "desfaz a organização" |
 | **Projetos** | "abre o projeto coach lol" (no VS Code), "quais projetos você conhece?" |
 | **Sistema** | "como tá o PC?", "tira um print", "bloqueia o PC", "desliga em 10 minutos" *(com confirmação)* |
 | **League of Legends** | "quanto ouro eu tenho?", "como tá o elo deles?" e, junto com o meu [Coach LoL](https://github.com/Accelerator13), avisos falados de objetivos, ganks e abates |
-| **Rotinas** | "modo jogo", "modo estudo": várias ações com um comando, definidas num JSON |
+| **Casa inteligente** | "apaga a luz do quarto", "deixa a sala azul", "pede pra Alexa ligar o ventilador" (Smart Life/Tuya direto pela rede, e a Alexa por voz) |
+| **Vendas** | "quanto vendi este mês?", "quem eu preciso cobrar?", "tem SSD de 1 tera em estoque?", lendo o meu [Sistema de Orçamentos](https://github.com/Accelerator13/Orcamento) |
+| **Carreira** | "procura vagas de front-end pra mim" (remotas ou na minha cidade, com % de compatibilidade) e "adapta meu currículo pra vaga 2" (gera um .docx sem inventar nada) |
+| **Rotinas** | "modo jogo", "modo cinema", "boa noite": várias ações com um comando, definidas num JSON |
 
 Também tem ícone na bandeja, **início com o Windows**, a tecla **Ctrl+Alt+J** pra falar sem dizer "Hey Jarvis" e **controle pelo celular** (escaneando um QR code, com chave de acesso).
 
@@ -55,7 +59,7 @@ flowchart LR
     A["🎙 Microfone"] --> B["openWakeWord<br/>'Hey Jarvis'"]
     B --> C["Whisper large-v3-turbo<br/>(GPU)"]
     C --> D["Cérebro<br/>Qwen3 8B via Ollama"]
-    D -- "tool calling" --> E["43 ferramentas<br/>(Python)"]
+    D -- "tool calling" --> E["54 ferramentas<br/>(Python)"]
     E -- "resultado" --> D
     D --> F["Edge TTS<br/>+ efeito de voz"]
     F --> G["🔊 Resposta falada"]
@@ -64,7 +68,7 @@ flowchart LR
 
 1. O **openWakeWord** fica ouvindo só a palavra de ativação, com custo quase zero de CPU.
 2. Depois do bipe, o Jarvis grava até você parar de falar e o **Whisper** transcreve na placa de vídeo.
-3. O **Qwen3** recebe o texto e as 43 ferramentas, descritas em JSON Schema. Ele decide quais chamar, recebe os resultados e monta a resposta.
+3. O **Qwen3** recebe o texto e as 54 ferramentas, descritas em JSON Schema. Ele decide quais chamar, recebe os resultados e monta a resposta.
 4. A resposta vira voz com o **Edge TTS**, e o HUD recebe tudo em tempo real por **Server-Sent Events**.
 
 ### Confirmação de ações perigosas
@@ -86,9 +90,19 @@ Ferramentas que movem arquivos ou desligam o PC são marcadas como `perigosa=Tru
 | Texto → voz | Edge TTS (`pt-BR-AntonioNeural`) + efeito com NumPy/SciPy |
 | HUD | HTML, CSS (conic-gradient, clip-path) e JavaScript (Canvas 2D, EventSource) em janela pywebview |
 | Servidor do HUD | `http.server` da biblioteca padrão + Server-Sent Events |
-| Integrações | psutil, nvidia-smi, pycaw, pyautogui, ytmusicapi, DuckDuckGo (ddgs), trafilatura, API local do LoL |
+| Integrações | psutil, nvidia-smi, pycaw, pyautogui, ytmusicapi, DuckDuckGo (ddgs), trafilatura, API local do LoL, tinytuya (Tuya/Smart Life) |
 
 ## Instalação rápida
+
+### Com o instalador (mais fácil)
+
+Baixe o **`Jarvis-Setup.exe`** na aba **[Releases](https://github.com/Accelerator13/jarvis/releases/latest)** e abra.
+Ele instala o Jarvis, cria os atalhos com o ícone do reator e, no final, configura sozinho o Python, as bibliotecas,
+o [Ollama](https://ollama.com) e os modelos de IA. Não precisa de administrador.
+
+Requisitos: Windows 10/11 64 bits, uns 15 GB livres, 16 GB de RAM e placa NVIDIA (recomendados).
+
+### Pelo código
 
 Requisitos: Windows 10/11, Python 3.11+, placa NVIDIA (recomendado) e [Ollama](https://ollama.com).
 
@@ -118,7 +132,7 @@ jarvis/
 ├── cerebro.py        # loop de tool calling + confirmação de ações
 ├── voz/              # microfone, palavra de ativação, Whisper e TTS
 ├── hud/              # servidor SSE, telemetria, bandeja e a interface web
-└── ferramentas/      # as 43 ferramentas, uma área por arquivo
+└── ferramentas/      # as 54 ferramentas, uma área por arquivo
 ```
 
 Criar uma ferramenta nova é só decorar uma função:

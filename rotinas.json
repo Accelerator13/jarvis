@@ -19,5 +19,15 @@
     {"ferramenta": "abrir_projeto", "argumentos": {"nome": "jarvis"}, "esperar": 1},
     {"ferramenta": "abrir_programa", "argumentos": {"nome": "navegador"}},
     {"ferramenta": "status_pc", "argumentos": {}}
+  ],
+
+  "modo cinema": [
+    {"ferramenta": "controlar_casa", "argumentos": {"dispositivo": "luzes", "acao": "desligar"}},
+    {"ferramenta": "ajustar_volume", "argumentos": {"nivel": 60}}
+  ],
+
+  "boa noite": [
+    {"ferramenta": "controlar_casa", "argumentos": {"dispositivo": "luzes", "acao": "desligar"}},
+    {"ferramenta": "pedir_para_alexa", "argumentos": {"comando": "boa noite"}}
   ]
 }

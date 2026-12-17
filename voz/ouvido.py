@@ -92,14 +92,20 @@ class Ouvido:
 
     # ---------- palavra de ativação ----------
 
-    def esperar_ativacao(self, verificar=None):
+    def esperar_ativacao(self, verificar=None, ouvir_nome=None):
         """
-        Bloqueia até ouvir 'Hey Jarvis' (devolve a pontuação, um número).
-        Se `verificar` devolver um texto (ex.: comando digitado no HUD), devolve esse texto.
+        Bloqueia até o Jarvis ser chamado. Devolve:
+          - um número: ouviu "Hey Jarvis" (ou a tecla de atalho / botão do HUD)
+          - um texto: comando digitado no HUD (vem de `verificar`)
+          - ("nome", resto): ouviu "Jarvis" numa frase (vem de `ouvir_nome`); `resto` é o
+            pedido que veio junto, ex.: "Jarvis, que horas são?" -> "que horas são?"
         """
         self.detector.reset()
+        fala, antes = [], deque(maxlen=int(0.4 / SEG_POR_BLOCO))
+        falando, altos, silencio = False, 0, 0.0
         while True:
-            pontuacao = self.detector.predict(self._bloco())["hey_jarvis"]
+            bloco = self._bloco()
+            pontuacao = self.detector.predict(bloco)["hey_jarvis"]
             if self._forcar.is_set():
                 self._forcar.clear()
                 self.detector.reset()
@@ -111,6 +117,28 @@ class Ouvido:
                 texto = verificar()
                 if texto:
                     return texto
+            if not ouvir_nome:
+                continue
+
+            # Junta cada fala curta e pergunta se tem "Jarvis" nela
+            alto = self._volume(bloco) > self.limiar_voz
+            if not falando:
+                antes.append(bloco)
+                altos = altos + 1 if alto else 0
+                if altos >= 2:
+                    falando, fala, silencio = True, list(antes), 0.0
+                continue
+            fala.append(bloco)
+            silencio = 0.0 if alto else silencio + SEG_POR_BLOCO
+            duracao = len(fala) * SEG_POR_BLOCO
+            if silencio >= 0.7 or duracao >= 7.0:
+                falando, altos = False, 0
+                if 0.4 <= duracao - silencio:
+                    audio = np.concatenate(fala).astype(np.float32) / 32768.0
+                    achou, resto = ouvir_nome(audio)
+                    if achou:
+                        self.detector.reset()
+                        return ("nome", resto)
 
     # ---------- gravação do comando ----------
 

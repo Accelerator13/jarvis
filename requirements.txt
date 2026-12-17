@@ -40,3 +40,9 @@ nvidia-cudnn-cu12==9.*
 # Google Agenda
 google-api-python-client
 google-auth-oauthlib
+
+# Casa inteligente (Tuya / Smart Life)
+tinytuya
+
+# Carreira (currículo em .docx)
+python-docx

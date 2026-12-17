@@ -13,6 +13,27 @@ executa e responde falando. A IA roda 100% no seu PC via Ollama: grátis e sem c
 
 ## Como instalar
 
+### Pelo instalador
+
+Baixe o `Jarvis-Setup-X.Y.Z.exe` em [Releases](https://github.com/Accelerator13/jarvis/releases/latest).
+Ele instala em `%LOCALAPPDATA%\Programs\Jarvis`, sem pedir administrador, e roda o
+`configurar.ps1`, que:
+
+1. instala o Python 3.12 pelo winget, se faltar;
+2. cria o `.venv` e instala as bibliotecas (sem placa NVIDIA, pula as bibliotecas CUDA e o Whisper roda no processador);
+3. instala o Ollama pelo winget, se faltar, e baixa o `qwen3:8b` e o `qwen3-vl:4b`;
+4. pergunta seu nome e sua cidade e cria o `.env`.
+
+Deu algum erro no meio? Menu Iniciar → **J.A.R.V.I.S. (reparar instalação)** roda tudo de novo,
+pulando o que já está pronto. Ao desinstalar, ele apaga o `.venv`, mas mantém seus dados
+(memória, lembretes, `.env`). Os modelos continuam no Ollama.
+
+**Gerar uma versão nova do instalador:** no GitHub, aba **Actions → Instalador → Run workflow**,
+digite a versão (ex.: `1.1.0`). O GitHub Actions monta o `.exe` com o Inno Setup
+(`instalador/jarvis.iss`) e publica na aba Releases.
+
+### Pelo código
+
 1. Instale o Python 3.11+ (marque "Add Python to PATH").
 2. Instale o Ollama em https://ollama.com e baixe o modelo (uns 5 GB, só uma vez):
    ```
@@ -179,6 +200,17 @@ O Jarvis procura projetos na Área de Trabalho, em Documentos e em pastas comuns
 - Música abre no navegador padrão já tocando, com "rádio" de músicas parecidas depois.
   Pausar e pular continuam por voz ("pausa", "próxima").
 
+## Chamar em português e "Bom dia, Jarvis"
+
+- **"Jarvis, que horas são?"**: dá pra chamar pelo nome em português e já fazer o pedido na mesma
+  frase. Também vale "Ei Jarvis", "Ô Jarvis" ou o nome no fim ("abre o Discord, Jarvis").
+  Funciona assim: cada fala curta é transcrita rapidinho pelo Whisper (que já está na GPU) e o Jarvis
+  confere se você chamou ele no começo ou no fim da frase. "Hey Jarvis" continua funcionando.
+  Pra desligar: `JARVIS_ATIVACAO_PT=0` no `.env`.
+- **Bom dia:** na primeira vez que o Jarvis abre no dia, entre 5h e 12h, ele fala o resumo do dia
+  (clima, compromissos, lembretes e manchetes do g1). A qualquer hora: "bom dia, Jarvis" ou
+  "como vai ser meu dia?". Pra desligar o automático: `JARVIS_BOM_DIA=0`.
+
 ## Google Agenda
 
 | Pedido de exemplo | Ferramenta |
@@ -234,6 +266,95 @@ fala com a voz dele e mostra os avisos em dourado no registro do HUD.
 - Se o Jarvis fechar, o coach fecha junto.
 - Outra pasta: `JARVIS_COACH_PASTA=C:\caminho\coach-lol` no `.env`. Pra não abrir sozinho: `JARVIS_COACH_AUTO=0`.
 
+## Sistema de orçamentos
+
+O Jarvis conversa com o meu [Sistema de Orçamentos](https://github.com/Accelerator13/Orcamento).
+Como o sistema guarda tudo no navegador, o Jarvis lê o **backup** que ele exporta:
+
+1. No sistema, abra a **Gestão** e clique em **Backup completo**. Ele baixa o arquivo
+   `backup_sistema_vendas_AAAA-MM-DD.json` na pasta **Downloads**.
+2. Pronto. O Jarvis sempre pega o backup mais recente. Se você salvar em outra pasta, coloque no `.env`:
+   `JARVIS_ORCAMENTO_PASTA=C:\caminho\da\pasta`
+
+| Pedido | Ferramenta |
+|---|---|
+| "como estão minhas vendas este mês?", "quanto vendi hoje?" | `resumo_vendas` |
+| "quem eu preciso cobrar?" | `clientes_para_cobrar` (mesma regra do sistema: pendente há 3 dias ou vencido) |
+| "quanto tá o SSD de 1 tera?", "tem fury 16 em estoque?" | `buscar_produto` |
+| "abre o orçamento" | `abrir_orcamentos` |
+
+É **só leitura**: o Jarvis nunca mexe nos seus orçamentos. Os números valem até o último
+backup, e ele avisa quando o backup tem mais de 3 dias. No "bom dia", ele também diz
+quantos clientes há para cobrar. Para abrir outro endereço do sistema: `JARVIS_ORCAMENTO_URL`.
+
+## Casa inteligente (Smart Life / Tuya e Alexa)
+
+### Tuya / Smart Life: controle direto
+
+O Jarvis fala direto com lâmpadas, tomadas e interruptores pela rede da casa (biblioteca
+[tinytuya](https://github.com/jasonacox/tinytuya)), sem pagar nada. A Alexa continua
+funcionando normalmente em paralelo. Configuração única, uns 15 minutos:
+
+1. Crie uma conta grátis em **[iot.tuya.com](https://iot.tuya.com)** (pode escolher "Skip" no tipo de conta).
+2. **Cloud → Development → Create Cloud Project**: nome "Jarvis", *Industry* "Smart Home",
+   *Development Method* "Smart Home", *Data Center* **Western America** (é o usado no Brasil).
+   Na tela de serviços, aceite os que já vêm marcados.
+3. Dentro do projeto, aba **Devices → Link App Account → Add App Account**. Vai aparecer um QR code.
+   No celular, abra o **Smart Life → Eu (Me) → ícone de leitor no canto de cima** e escaneie.
+   Seus aparelhos aparecem na lista. Copie o **Device ID** de qualquer um.
+4. Na aba **Overview**, copie o **Access ID/Client ID** e o **Access Secret/Client Secret**.
+5. No PC (com os aparelhos ligados e no mesmo Wi-Fi), dê dois cliques em **`Conectar Casa.bat`**.
+   Cole o Access ID, o Secret, o Device ID, a região **`us`** e responda **Y** nas perguntas.
+
+Ele cria `devices.json`, `snapshot.json` e `tinytuya.json` na pasta do Jarvis (já estão no
+`.gitignore`: são as chaves da sua casa, nunca suba no GitHub). Depois é só reiniciar o Jarvis:
+
+| Pedido | Ferramenta |
+|---|---|
+| "apaga a luz do quarto", "liga a tomada do ventilador" | `controlar_casa` |
+| "deixa a luz da sala azul", "luz do quarto em 30%", "luz quente" | `controlar_casa` (cor e brilho) |
+| "apaga todas as luzes" | `controlar_casa` com `luzes` |
+| "o que tem conectado na casa?" | `listar_casa` |
+
+Se um aparelho não responder pela rede local, o Jarvis tenta pela nuvem Tuya automaticamente.
+Comprou aparelho novo? Rode o `Conectar Casa.bat` de novo. Se a nuvem parar de responder depois
+de alguns meses, renove o serviço *IoT Core* grátis em iot.tuya.com (Cloud → Cloud Services).
+
+### Alexa: o Jarvis fala com ela
+
+A Alexa não tem API gratuita para controle de fora, então o Jarvis **pede em voz alta**
+pelo alto-falante do PC: "Jarvis, pede pra Alexa ligar o ventilador" → *"Alexa... liga o ventilador."*
+Serve para aparelhos que só a Alexa controla e para as rotinas dela. O Echo precisa estar perto
+o bastante para ouvir o PC. Ferramenta: `pedir_para_alexa`.
+
+### Rotinas com a casa
+
+O `rotinas.json` já vem com duas: **"modo cinema"** (apaga as luzes e sobe o volume) e
+**"boa noite"** (apaga as luzes e dá boa noite para a Alexa). Edite à vontade.
+
+## Carreira: vagas e currículo adaptado
+
+1. Copie o `curriculo.exemplo.json` como **`curriculo.json`** e troque pelos seus dados
+   (fica só no seu PC, está no `.gitignore`).
+2. Peça:
+
+| Pedido | Ferramenta |
+|---|---|
+| "procura vagas de front-end pra mim", "só remotas" | `buscar_vagas` |
+| "abre a vaga 2" | `abrir_vaga` |
+| "adapta meu currículo pra vaga 1" (ou cole o link/texto da vaga no HUD) | `adaptar_curriculo` |
+
+**Busca:** usa a API pública do portal da Gupy (se falhar, procura na web). Fica só com vagas
+**remotas** ou **na sua cidade** (`JARVIS_VAGAS_CIDADE`, padrão `JARVIS_CIDADE`), tira pleno/sênior
+e ordena pela **compatibilidade**: quantas das tecnologias que a vaga pede estão no seu currículo.
+A lista fica em `vagas.json` para você poder falar "vaga 2".
+
+**Currículo adaptado:** a IA local reescreve só o **resumo**, destacando o que a vaga pede e você tem.
+Competências e projetos são **reordenados** (os mais relevantes primeiro, até 3 projetos para caber em
+uma página). Experiência e formação saem iguais ao seu `curriculo.json`. Ele **nunca inventa** nada, e o
+que a vaga pede e você não tem aparece só na resposta, como lacuna. O `.docx` vai para
+`Documentos\Jarvis\Curriculos` (ou `JARVIS_CURRICULOS`). Revise sempre antes de enviar.
+
 ## O que ele já faz
 
 | Pedido de exemplo | Ferramenta |
@@ -254,6 +375,7 @@ Os programas são descobertos sozinhos pelo Menu Iniciar, Área de Trabalho e Mi
 
 ```
 jarvis/
+├── instalador/        # Inno Setup (jarvis.iss), configurar.ps1, ícone e atalho
 ├── main.py            # modo texto
 ├── jarvis_voz.py      # modo voz
 ├── jarvis_hud.py      # HUD (janela) + modo voz
@@ -287,7 +409,11 @@ jarvis/
     ├── musica.py      # YouTube Music
     ├── lol.py         # partida de League of Legends + avisos
     ├── coach.py       # ponte com o Coach LoL
-    └── agenda.py      # Google Agenda
+    ├── agenda.py      # Google Agenda
+    ├── briefing.py    # "Bom dia, Jarvis": resumo do dia
+    ├── orcamentos.py  # Sistema de orçamentos (lê o backup)
+    ├── casa.py        # Smart Life / Tuya e Alexa
+    └── carreira.py    # vagas (Gupy) + currículo adaptado (.docx)
 ```
 
 ## Criando uma ferramenta nova

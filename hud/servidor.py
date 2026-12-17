@@ -56,7 +56,7 @@ def ip_da_rede():
 
 TEXTOS_ESTADO = {
     "iniciando": "Inicializando sistemas",
-    "aguardando": 'Diga "Hey Jarvis"',
+    "aguardando": 'Diga "Jarvis"',
     "ouvindo": "Ouvindo",
     "transcrevendo": "Processando sua voz",
     "pensando": "Pensando",

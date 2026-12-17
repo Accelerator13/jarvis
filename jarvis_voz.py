@@ -12,11 +12,12 @@ Testar a voz:    python jarvis_voz.py --testar-voz [nome-da-voz]
 """
 
 import os
+import re
 import sys
 import time
 import unicodedata
 
-from config import (ATALHO, EFEITO_IA, JANELA_CONTINUACAO, LIMIAR_ATIVACAO, MICROFONE, NOME_USUARIO,
+from config import (ATIVACAO_PT, ATALHO, BOM_DIA, EFEITO_IA, JANELA_CONTINUACAO, LIMIAR_ATIVACAO, MICROFONE, NOME_USUARIO,
                     TOM_FALA, VELOCIDADE_FALA, VOZ, WHISPER_MODELO)
 
 if "--microfones" in sys.argv:
@@ -66,6 +67,30 @@ def normalizar(texto):
     return " ".join("".join(c if c.isalnum() or c == " " else " " for c in texto).split())
 
 
+NOME = re.compile(r"\b(jarvis|jarves|jarvez|jarviz|djarvis|jarbas|javis|jervis|jarvi)\b", re.IGNORECASE)
+CHAMADAS = {"ei", "hey", "oi", "ô", "fala", "alô", "alo", "opa", "eai", "eaí"}
+
+
+def separar_nome(texto):
+    """
+    "Jarvis, que horas são?"  -> (True, "que horas são")
+    "Ei Jarvis"               -> (True, "")
+    "abre o Discord, Jarvis"  -> (True, "abre o Discord")
+    "o Jarvis é muito legal"  -> (False, "")   (só falou do Jarvis, não chamou)
+    """
+    m = NOME.search(texto or "")
+    if not m:
+        return False, ""
+    antes = texto[:m.start()].strip(" ,.!?:;-")
+    depois = texto[m.end():].strip(" ,.!?:;-")
+    palavras = antes.split()
+    if not palavras or (len(palavras) == 1 and palavras[0].lower() in CHAMADAS):
+        return True, depois
+    if not depois.split() and 2 <= len(palavras) <= 15:
+        return True, antes
+    return False, ""
+
+
 class HudNulo:
     """Usado quando o Jarvis roda sem o HUD: todos os avisos viram nada."""
 
@@ -88,7 +113,7 @@ def main(hud=None):
             time.sleep(5)
     print(BANNER.replace("Fase 1 · modo texto", "Fase 2 · modo voz  ")
           .replace("Comandos: 'sair' para fechar, 'limpar' para esquecer a conversa.",
-                   "Diga 'Hey Jarvis' para chamar e 'pode desligar' para fechar."))
+                   "Diga 'Jarvis' (ou 'Hey Jarvis') para chamar e 'pode desligar' para fechar."))
 
     from cerebro import Cerebro
     from ferramentas import lembretes
@@ -177,6 +202,24 @@ def main(hud=None):
         if os.getenv("JARVIS_COACH_AUTO", "1") != "0" and coach.pasta_coach():
             print(coach.iniciar())
 
+    def ouvir_nome(audio):
+        texto = transcritor.transcrever_rapido(audio)
+        return separar_nome(texto) if texto else (False, "")
+
+    def depois_da_resposta():
+        """Escuta a resposta a um 'Confirma?' ou a continuação da conversa."""
+        if jarvis.pendente:
+            print("(responda 'sim' ou 'não'...)")
+            hud.estado("ouvindo", "Aguardando sua confirmação: sim ou não")
+            audio = ouvido.gravar_comando(espera_inicio=10)
+            if audio is None:
+                jarvis.pendente = None
+                hud.aviso("Sem resposta: ação cancelada.")
+            return audio
+        print(f"(pode continuar falando por {JANELA_CONTINUACAO:.0f} segundos...)")
+        hud.estado("ouvindo", "Pode continuar falando")
+        return ouvido.gravar_comando(espera_inicio=JANELA_CONTINUACAO)
+
     print("Aquecendo a IA...")
     hud.estado("iniciando", "Aquecendo a IA")
     try:
@@ -184,13 +227,24 @@ def main(hud=None):
     except Exception:
         pass
 
-    dizer(f"Sistemas online. Às suas ordens, {NOME_USUARIO}.")
+    from ferramentas import briefing
+
+    if BOM_DIA and briefing.deve_dar_bom_dia():  # primeira vez no dia, de manhã
+        briefing.marcar_bom_dia()
+        hud.estado("pensando", "Preparando o resumo do dia")
+        try:
+            dizer(jarvis.perguntar("Bom dia, Jarvis! Me dá o resumo do dia.") or "Bom dia!")
+        except Exception:
+            dizer(f"Bom dia, {NOME_USUARIO}. Sistemas online.")
+    else:
+        dizer(f"Sistemas online. Às suas ordens, {NOME_USUARIO}.")
 
     try:
         while True:
-            print('🎙  Diga "Hey Jarvis"...')
+            print('🎙  Diga "Jarvis" ou "Hey Jarvis"...')
             hud.estado("aguardando")
-            chamada = ouvido.esperar_ativacao(verificar=hud.comando_digitado)
+            chamada = ouvido.esperar_ativacao(verificar=hud.comando_digitado,
+                                              ouvir_nome=ouvir_nome if ATIVACAO_PT else None)
 
             if isinstance(chamada, str):  # comando digitado no HUD
                 if not processar(chamada):
@@ -198,9 +252,15 @@ def main(hud=None):
                 continue
 
             bipe()
-            print("👂 Ouvindo...")
-            hud.estado("ouvindo")
-            audio = ouvido.gravar_comando()
+            pedido = chamada[1] if isinstance(chamada, tuple) else ""
+            if len(pedido.split()) >= 2:  # "Jarvis, que horas são?": o pedido veio junto
+                if not processar(pedido):
+                    return True
+                audio = depois_da_resposta()
+            else:
+                print("👂 Ouvindo...")
+                hud.estado("ouvindo")
+                audio = ouvido.gravar_comando()
 
             while audio is not None:  # conversa continua enquanto você seguir falando
                 bipe(660, 80)
@@ -211,18 +271,7 @@ def main(hud=None):
                     break
                 if not processar(texto):
                     return True
-
-                if jarvis.pendente:  # perguntou "Confirma?": espera mais tempo pela resposta
-                    print("(responda 'sim' ou 'não'...)")
-                    hud.estado("ouvindo", "Aguardando sua confirmação: sim ou não")
-                    audio = ouvido.gravar_comando(espera_inicio=10)
-                    if audio is None:
-                        jarvis.pendente = None
-                        hud.aviso("Sem resposta: ação cancelada.")
-                    continue
-                print(f"(pode continuar falando por {JANELA_CONTINUACAO:.0f} segundos...)")
-                hud.estado("ouvindo", "Pode continuar falando")
-                audio = ouvido.gravar_comando(espera_inicio=JANELA_CONTINUACAO)
+                audio = depois_da_resposta()
     except KeyboardInterrupt:
         print("\nAté logo.")
         return True

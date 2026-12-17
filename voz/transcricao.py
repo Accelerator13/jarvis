@@ -40,6 +40,15 @@ class Transcritor:
             self.dispositivo = "CPU"
         print(f"Whisper pronto na {self.dispositivo}.")
 
+    def transcrever_rapido(self, audio):
+        """Versão ligeira (sem busca em feixe), usada pra perceber o nome "Jarvis" em frases curtas."""
+        segmentos, _ = self.modelo.transcribe(
+            audio, language="pt", beam_size=1, best_of=1, vad_filter=False,
+            initial_prompt="Jarvis.", condition_on_previous_text=False, without_timestamps=True,
+        )
+        texto = " ".join(s.text.strip() for s in segmentos).strip()
+        return "" if not texto or ALUCINACOES.search(texto) else texto
+
     def transcrever(self, audio):
         segmentos, _ = self.modelo.transcribe(
             audio,
