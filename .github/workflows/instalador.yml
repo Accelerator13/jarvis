@@ -36,6 +36,17 @@ jobs:
       - name: Conferir o código Python
         run: python -m compileall -q .
 
+      - name: Conferir os scripts do PowerShell
+        shell: pwsh
+        run: |
+          $erros = 0
+          foreach ($f in Get-ChildItem instalador\*.ps1) {
+            $e = $null
+            [System.Management.Automation.Language.Parser]::ParseFile($f.FullName, [ref]$null, [ref]$e) | Out-Null
+            foreach ($x in $e) { Write-Host "$($f.Name): $($x.Message) (linha $($x.Extent.StartLineNumber))"; $erros++ }
+          }
+          if ($erros) { exit 1 }
+
       - name: Instalar o Inno Setup
         shell: pwsh
         run: |
