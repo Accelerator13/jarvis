@@ -47,6 +47,36 @@ def resposta_de_confirmacao(texto):
     return None
 
 
+# Atalho para "abre o X": abre direto, sem depender da IA (que às vezes responde
+# "não consigo abrir" sem nem tentar). Pedidos compostos ou de outras coisas vão para a IA.
+VERBOS_ABRIR = ("abre", "abra", "abrir", "abri", "inicia", "inicie", "iniciar", "executa",
+                "execute", "executar", "roda", "rode", "rodar")
+NAO_E_PROGRAMA = ("vaga", "projeto", "pasta", "orcamento", "sistema de orcamento", "site", "link",
+                  "pagina", "arquivo", "documento", "rotina", "modo", "lista", "agenda", "lembrete")
+ENCHIMENTO = ("jarvis", "por", "favor", "pra", "para", "mim", "ai", "ae", "ali", "o", "a", "os",
+              "as", "pfv", "pf")
+
+
+def alvo_de_abrir(texto):
+    """'Jarvis, abre o Valorant pra mim' -> 'valorant'. None se não for um 'abre X' simples."""
+    palavras = _normalizar(texto).split()
+    while palavras and palavras[0] in ("jarvis", "por", "favor", "ei", "hey", "ok"):
+        palavras.pop(0)
+    if not palavras or palavras[0] not in VERBOS_ABRIR:
+        return None
+    resto = palavras[1:]
+    while resto and resto[0] in ENCHIMENTO:
+        resto.pop(0)
+    while resto and resto[-1] in ENCHIMENTO:
+        resto.pop()
+    if not resto or len(resto) > 4 or "e" in resto:
+        return None
+    alvo = " ".join(resto)
+    if any(alvo.startswith(n) for n in NAO_E_PROGRAMA):
+        return None
+    return alvo
+
+
 MAX_HISTORICO = 30  # mensagens guardadas; acima disso as mais antigas são esquecidas
 
 
@@ -112,6 +142,17 @@ class Cerebro:
                 return resposta
 
         self._encurtar_historico()
+
+        alvo = alvo_de_abrir(texto)
+        if alvo:
+            from ferramentas import programas
+
+            if programas.encontrar_certeiro(alvo):
+                saida = self._executar("abrir_programa", {"nome": alvo})
+                self.historico += [{"role": "user", "content": texto},
+                                   {"role": "assistant", "content": saida}]
+                return saida
+
         self.historico.append({"role": "user", "content": texto})
 
         for _ in range(8):  # limite de rodadas de ferramentas por pedido

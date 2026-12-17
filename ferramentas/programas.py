@@ -146,6 +146,28 @@ def _encontrar(pedido, indice):
     return indice[parecidos[0]] if parecidos else None
 
 
+def encontrar_certeiro(pedido):
+    """Como _encontrar, mas sem "chute" por semelhança: só nome exato, apelido, começo do
+    nome ou palavra inteira. Usado pelo atalho do cérebro, que abre sem perguntar à IA."""
+    alvo = _normalizar(APELIDOS.get(_normalizar(pedido), pedido))
+    if not alvo:
+        return None
+    if alvo in SISTEMA:
+        return (pedido, SISTEMA[alvo])
+    for recarregar in (False, True):
+        indice = _obter_indice(recarregar)
+        if alvo in indice:
+            return indice[alvo]
+        candidatos = sorted(indice, key=len)
+        for chave in candidatos:
+            if chave.startswith(alvo + " ") or (len(alvo) >= 4 and chave.startswith(alvo)):
+                return indice[chave]
+        for chave in candidatos:
+            if alvo in chave.split():
+                return indice[chave]
+    return None
+
+
 def _abrir(destino):
     if destino.startswith("shell:AppsFolder"):
         subprocess.Popen(["explorer.exe", destino])
