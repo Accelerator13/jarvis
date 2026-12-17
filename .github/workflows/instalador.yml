@@ -1,0 +1,71 @@
+# Gera o instalador do Jarvis (Jarvis-Setup-X.Y.Z.exe) e publica na aba Releases.
+#
+# Como usar: aba Actions > "Instalador" > Run workflow > digite a versão (ex.: 1.0.0).
+# Ou crie e envie uma tag v1.0.0 pelo GitHub Desktop.
+
+name: Instalador
+
+on:
+  workflow_dispatch:
+    inputs:
+      versao:
+        description: "Versão (ex.: 1.0.0)"
+        required: true
+        default: "1.0.0"
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  instalador:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Descobrir a versão
+        id: versao
+        shell: pwsh
+        run: |
+          $v = "${{ github.event.inputs.versao }}"
+          if (-not $v) { $v = "${{ github.ref_name }}".TrimStart("v") }
+          if ($v -notmatch '^\d+\.\d+\.\d+$') { throw "Versão inválida: $v (use 1.0.0)" }
+          "valor=$v" >> $env:GITHUB_OUTPUT
+
+      - name: Conferir o código Python
+        run: python -m compileall -q .
+
+      - name: Instalar o Inno Setup
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress }
+
+      - name: Gerar o instalador
+        shell: pwsh
+        run: |
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DVersao=${{ steps.versao.outputs.valor }}" instalador\jarvis.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Jarvis-Setup-${{ steps.versao.outputs.valor }}
+          path: instalador/saida/*.exe
+
+      - name: Publicar na aba Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.versao.outputs.valor }}
+          name: J.A.R.V.I.S. ${{ steps.versao.outputs.valor }}
+          files: instalador/saida/*.exe
+          body: |
+            ## Instalar
+            1. Baixe o **Jarvis-Setup-${{ steps.versao.outputs.valor }}.exe** aqui embaixo e abra.
+            2. O Windows pode mostrar "O Windows protegeu o computador" (o instalador não é assinado):
+               clique em **Mais informações → Executar assim mesmo**.
+            3. No final, uma janela configura o Python, o Ollama e os modelos de IA (uns 8 GB, só na primeira vez).
+            4. Abra pelo atalho **J.A.R.V.I.S.** e diga: *"Jarvis, que horas são?"*
+
+            Requisitos: Windows 10/11 64 bits, ~15 GB livres, 16 GB de RAM recomendado, placa NVIDIA recomendada.
+            Tudo roda local e de graça. Guia completo: [docs/GUIA.md](https://github.com/Accelerator13/jarvis/blob/main/docs/GUIA.md)
