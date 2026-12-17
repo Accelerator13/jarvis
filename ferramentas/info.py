@@ -27,7 +27,8 @@ def hora_e_data():
 
 
 @ferramenta(
-    "Informa o clima atual e a previsão de hoje para uma cidade.",
+    "Informa o clima atual e a previsão de hoje para uma cidade: temperatura e chance de chuva. "
+    "Use para 'vai chover?', 'como tá o tempo?', 'preciso de guarda-chuva?'.",
     {"cidade": {"type": "string", "description": "Nome da cidade. Se omitido, usa a cidade padrão."}},
 )
 def clima(cidade=None):

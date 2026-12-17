@@ -5,6 +5,7 @@ que ele pedir, em loop, até ele ter a resposta final.
 
 import json
 import logging
+import re
 import unicodedata
 from datetime import datetime
 
@@ -75,6 +76,47 @@ def alvo_de_abrir(texto):
     if any(alvo.startswith(n) for n in NAO_E_PROGRAMA):
         return None
     return alvo
+
+
+def chamadas_no_texto(texto):
+    """O Qwen3 às vezes escreve a chamada de ferramenta como TEXTO em vez de chamar de verdade:
+    '{"name": "clima", "arguments": {...}}' (às vezes dentro de <tool_call> ou ```json).
+    Devolve [(nome, argumentos)] se o texto for só isso; senão, lista vazia."""
+    bruto = (texto or "").strip()
+    bruto = re.sub(r"</?tool_call>", "", bruto)
+    bruto = re.sub(r"^```(?:json)?|```$", "", bruto.strip()).strip()
+    if not bruto.startswith(("{", "[")):
+        return []
+    try:
+        dados = json.loads(bruto)
+    except ValueError:
+        # várias chamadas, uma por linha
+        dados = []
+        for linha in bruto.splitlines():
+            linha = linha.strip()
+            if not linha:
+                continue
+            try:
+                dados.append(json.loads(linha))
+            except ValueError:
+                return []
+    if isinstance(dados, dict):
+        dados = [dados]
+    chamadas = []
+    for d in dados if isinstance(dados, list) else []:
+        if not isinstance(d, dict):
+            return []
+        nome = d.get("name") or (d.get("function") or {}).get("name")
+        args = d.get("arguments", d.get("parameters", (d.get("function") or {}).get("arguments", {})))
+        if isinstance(args, str):
+            try:
+                args = json.loads(args)
+            except ValueError:
+                args = {}
+        if nome not in ferramentas.registro.FERRAMENTAS:
+            return []
+        chamadas.append((nome, args if isinstance(args, dict) else {}))
+    return chamadas
 
 
 MAX_HISTORICO = 30  # mensagens guardadas; acima disso as mais antigas são esquecidas
@@ -164,15 +206,22 @@ class Cerebro:
                 options={"temperature": 0.3},
             )
             mensagem = resposta.message
-            self.historico.append(mensagem)
 
-            if not mensagem.tool_calls:
-                return (mensagem.content or "").strip()
+            if mensagem.tool_calls:
+                chamadas = [(c.function.name, dict(c.function.arguments or {})) for c in mensagem.tool_calls]
+                self.historico.append(mensagem)
+            else:
+                chamadas = chamadas_no_texto(mensagem.content)
+                if not chamadas:
+                    self.historico.append(mensagem)
+                    return (mensagem.content or "").strip()
+                # escreveu a chamada como texto: guarda como chamada de verdade e executa
+                logging.info("CHAMADA EM TEXTO corrigida: %s", (mensagem.content or "")[:200])
+                self.historico.append({"role": "assistant", "content": "", "tool_calls": [
+                    {"function": {"name": n, "arguments": a}} for n, a in chamadas]})
 
             pergunta = None
-            for chamada in mensagem.tool_calls:
-                nome = chamada.function.name
-                args = dict(chamada.function.arguments or {})
+            for nome, args in chamadas:
 
                 if pergunta:  # já tem uma ação esperando confirmação: não executa mais nada agora
                     saida = "Não executado: aguardando a confirmação da ação anterior."
