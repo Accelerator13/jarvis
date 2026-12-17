@@ -43,10 +43,13 @@ ptbr.Configurando=Configurando o Python, o Ollama e os modelos de IA (abre uma j
 ptbr.TarefaInicio=Iniciar o Jarvis junto com o Windows (escondido na bandeja)
 ptbr.TarefaAtalho=Criar atalho na Área de Trabalho
 ptbr.AbrirAgora=Abrir o Jarvis agora
+ptbr.TarefaAdmin=Permissão total: rodar o Jarvis como administrador (o Windows pergunta uma vez)
+ptbr.PermissaoTotal=Configurando a permissão total (confirme na tela do Windows)...
 
 [Tasks]
 Name: "atalho"; Description: "{cm:TarefaAtalho}"
 Name: "inicio"; Description: "{cm:TarefaInicio}"; Flags: unchecked
+Name: "admin"; Description: "{cm:TarefaAdmin}"; Flags: unchecked
 
 [Files]
 Source: "..\*"; DestDir: "{app}"; \
@@ -56,16 +59,23 @@ Source: "..\*"; DestDir: "{app}"; \
 Source: "..\rotinas.json"; DestDir: "{app}"; Flags: onlyifdoesntexist
 Source: "configurar.ps1"; DestDir: "{app}"; Flags: ignoreversion
 Source: "Jarvis.vbs"; DestDir: "{app}"; Flags: ignoreversion
+Source: "permissao_total.ps1"; DestDir: "{app}"; Flags: ignoreversion
 Source: "jarvis.ico"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
 Name: "{userprograms}\J.A.R.V.I.S."; Filename: "{sys}\wscript.exe"; Parameters: """{app}\Jarvis.vbs"""; WorkingDir: "{app}"; IconFilename: "{app}\jarvis.ico"; Comment: "Seu assistente pessoal"
 Name: "{userprograms}\J.A.R.V.I.S. (reparar instalação)"; Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\configurar.ps1"""; WorkingDir: "{app}"; IconFilename: "{app}\jarvis.ico"
+Name: "{userprograms}\J.A.R.V.I.S. (permissão total - ligar ou desligar)"; Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\permissao_total.ps1"""; WorkingDir: "{app}"; IconFilename: "{app}\jarvis.ico"
 Name: "{userdesktop}\J.A.R.V.I.S."; Filename: "{sys}\wscript.exe"; Parameters: """{app}\Jarvis.vbs"""; WorkingDir: "{app}"; IconFilename: "{app}\jarvis.ico"; Tasks: atalho
 
 [Run]
 Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\configurar.ps1"""; WorkingDir: "{app}"; StatusMsg: "{cm:Configurando}"; Flags: waituntilterminated
+Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\permissao_total.ps1"" -Ativar -Silencioso"; WorkingDir: "{app}"; StatusMsg: "{cm:PermissaoTotal}"; Tasks: admin; Flags: runhidden waituntilterminated
 Filename: "{sys}\wscript.exe"; Parameters: """{app}\Jarvis.vbs"""; WorkingDir: "{app}"; Description: "{cm:AbrirAgora}"; Flags: postinstall nowait skipifsilent
+
+[UninstallRun]
+; Remove as tarefas de administrador, se existirem (o Windows pede confirmação)
+Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\permissao_total.ps1"" -Desativar -Silencioso"; Flags: runhidden waituntilterminated; RunOnceId: "RemoverPermissaoTotal"
 
 [UninstallDelete]
 ; Apaga só o que o próprio Jarvis gerou para rodar. Seus dados (memória, lembretes,
@@ -90,11 +100,12 @@ var
   Script: String;
 begin
   { Mesmo formato que o menu da bandeja usa, então "Iniciar com o Windows" continua
-    podendo ser ligado e desligado por lá. }
+    podendo ser ligado e desligado por lá. Passa pelo Jarvis.vbs, que respeita a
+    permissão total (abre como administrador, se ela estiver ligada). }
   if (CurStep = ssPostInstall) and WizardIsTaskSelected('inicio') then
   begin
-    Script := 'CreateObject("WScript.Shell").Run """' + ExpandConstant('{app}') +
-              '\Jarvis HUD.bat"" --bandeja", 0, False' + #13#10;
+    Script := 'CreateObject("WScript.Shell").Run "wscript.exe ""' + ExpandConstant('{app}') +
+              '\Jarvis.vbs"" --bandeja", 0, False' + #13#10;
     SaveStringToFile(ExpandConstant('{userstartup}\Jarvis.vbs'), Script, False);
   end;
 end;

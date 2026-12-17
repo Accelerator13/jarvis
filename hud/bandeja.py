@@ -26,10 +26,15 @@ def alternar_inicio_automatico():
     if arquivo.exists():
         arquivo.unlink()
         return False
-    bat = PASTA_JARVIS / "Jarvis HUD.bat"
-    # janela 0 = sem tela preta do terminal
-    arquivo.write_text(f'CreateObject("WScript.Shell").Run """{bat}"" --bandeja", 0, False\r\n',
-                       encoding="mbcs" if os.name == "nt" else "utf-8")
+    lancador = PASTA_JARVIS / "Jarvis.vbs"
+    if lancador.exists():
+        # versão instalada: o Jarvis.vbs decide se abre como administrador (permissão total)
+        linha = f'CreateObject("WScript.Shell").Run "wscript.exe ""{lancador}"" --bandeja", 0, False\r\n'
+    else:
+        bat = PASTA_JARVIS / "Jarvis HUD.bat"
+        # janela 0 = sem tela preta do terminal
+        linha = f'CreateObject("WScript.Shell").Run """{bat}"" --bandeja", 0, False\r\n'
+    arquivo.write_text(linha, encoding="mbcs" if os.name == "nt" else "utf-8")
     return True
 
 

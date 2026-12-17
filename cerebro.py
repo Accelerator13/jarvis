@@ -119,6 +119,31 @@ def chamadas_no_texto(texto):
     return chamadas
 
 
+NUMEROS = {"um": 1, "uma": 1, "dois": 2, "duas": 2, "tres": 3, "cinco": 5, "dez": 10, "quinze": 15,
+           "vinte": 20, "trinta": 30, "quarenta": 40, "sessenta": 60}
+
+
+def pedido_de_energia(texto):
+    """'desliga o computador', 'reinicia o PC em 10 minutos' -> {'acao': ..., 'minutos': ...}."""
+    t = _normalizar(texto)
+    m = re.search(r"\b(deslig|reinici)\w*\s+(?:o |a |esse |este |meu |minha )?"
+                  r"(computador|pc|maquina|notebook|note)\b(?:.*?\bem\s+(\w+)\s+(minuto|hora))?", t)
+    if not m or re.search(r"\b(cancela|nao)\b", t):
+        return None
+    if "meia hora" in t:
+        return {"acao": "reiniciar" if m.group(1) == "reinici" else "desligar", "minutos": 30}
+    if re.search(r"\b(em|daqui|depois|as|às)\b", t[m.end(2):]) and not m.group(3):
+        return None  # tem um horário que não entendi: deixa a IA interpretar
+    minutos = 1
+    if m.group(3):
+        n = int(m.group(3)) if m.group(3).isdigit() else NUMEROS.get(m.group(3))
+        if n:
+            minutos = n * (60 if m.group(4) == "hora" else 1)
+        else:
+            return None
+    return {"acao": "reiniciar" if m.group(1) == "reinici" else "desligar", "minutos": minutos}
+
+
 MAX_HISTORICO = 30  # mensagens guardadas; acima disso as mais antigas são esquecidas
 
 
@@ -194,6 +219,16 @@ class Cerebro:
                 self.historico += [{"role": "user", "content": texto},
                                    {"role": "assistant", "content": saida}]
                 return saida
+
+        energia = pedido_de_energia(texto)
+        if energia:  # "desliga o computador": vai direto para a confirmação, sem depender da IA
+            precisa, descricao = ferramentas.prever("desligar_pc", energia)
+            resposta = f"{descricao} Confirma?" if precisa else descricao
+            if precisa:
+                self.pendente = ("desligar_pc", energia, descricao)
+                logging.info("PEDINDO CONFIRMAÇÃO: desligar_pc %s", json.dumps(energia))
+            self.historico += [{"role": "user", "content": texto}, {"role": "assistant", "content": resposta}]
+            return resposta
 
         self.historico.append({"role": "user", "content": texto})
 

@@ -137,7 +137,8 @@ def _prever_energia(acao="desligar", minutos=1):
 
 
 @ferramenta(
-    "Agenda o desligamento ou a reinicialização do PC (padrão: em 1 minuto). Pede confirmação.",
+    "Desliga ou reinicia ESTE computador, o PC do usuário (padrão: em 1 minuto). Pede confirmação. "
+    "Use para 'desliga o computador', 'desliga o PC', 'reinicia o PC em 10 minutos'.",
     {
         "acao": {"type": "string", "enum": list(ACOES_ENERGIA), "description": "desligar ou reiniciar"},
         "minutos": {"type": "number", "description": "Daqui a quantos minutos. Padrão: 1"},

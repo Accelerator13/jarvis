@@ -188,7 +188,8 @@ def _interpretar_acao(acao):
 @ferramenta(
     "Controla a casa inteligente (lâmpadas, tomadas e interruptores do Smart Life/Tuya): "
     "ligar, desligar, mudar brilho e cor. Use para 'apaga a luz do quarto', 'liga a tomada', "
-    "'deixa a luz azul', 'luz em 30 por cento', 'apaga todas as luzes'.",
+    "'deixa a luz azul', 'luz em 30 por cento', 'apaga todas as luzes'. "
+    "NÃO use para o computador/PC: para isso existe desligar_pc.",
     parametros={
         "dispositivo": {"type": "string",
                         "description": "Nome do aparelho como está no Smart Life (ex.: luz do quarto). "
@@ -202,6 +203,8 @@ def _interpretar_acao(acao):
     obrigatorios=["dispositivo"],
 )
 def controlar_casa(dispositivo, acao="", brilho=None, cor=""):
+    if _normalizar(dispositivo).split()[-1:] in (["computador"], ["pc"], ["notebook"], ["maquina"]):
+        return "Isso é o próprio PC, não um aparelho da casa. Chame a ferramenta desligar_pc."
     if not ARQ_DISPOSITIVOS.exists():
         return _nao_configurado()
     alvos = _achar(dispositivo)

@@ -28,6 +28,13 @@ Deu algum erro no meio? Menu Iniciar → **J.A.R.V.I.S. (reparar instalação)**
 pulando o que já está pronto. Ao desinstalar, ele apaga o `.venv`, mas mantém seus dados
 (memória, lembretes, `.env`). Os modelos continuam no Ollama.
 
+**Permissão total (administrador):** marque *"Permissão total"* no instalador, ou use depois o atalho
+**J.A.R.V.I.S. (permissão total - ligar ou desligar)** no Menu Iniciar. O Windows pergunta **uma vez**
+e o Jarvis passa a abrir sempre como administrador, sem a tela do UAC: ele cria duas tarefas no
+Agendador de Tarefas ("Jarvis" e "Jarvis (bandeja)") e o atalho abre por elas. Assim ele consegue
+fechar e controlar programas que rodam como administrador. As ações perigosas continuam pedindo "sim".
+Para voltar ao normal, rode o mesmo atalho e escolha **R** (remover). Desinstalar também remove.
+
 **Gerar uma versão nova do instalador:** no GitHub, aba **Actions → Instalador → Run workflow**,
 digite a versão (ex.: `1.1.0`). O GitHub Actions monta o `.exe` com o Inno Setup
 (`instalador/jarvis.iss`) e publica na aba Releases.
