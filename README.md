@@ -1,2 +1,138 @@
-# jarvis
+<div align="center">
 
+# J.A.R.V.I.S.
+
+**Assistente pessoal por voz para Windows, inspirado no Jarvis do Homem de Ferro, com IA rodando 100% local.**
+
+Você diz *"Hey Jarvis"*, faz um pedido em português e ele entende, decide o que fazer, executa no PC e responde falando.
+
+![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
+![Ollama](https://img.shields.io/badge/IA_local-Ollama-000000?logo=ollama&logoColor=white)
+![Whisper](https://img.shields.io/badge/Voz-Whisper_na_GPU-76B900?logo=nvidia&logoColor=white)
+![HTML/CSS/JS](https://img.shields.io/badge/HUD-HTML_·_CSS_·_JS-E34F26?logo=html5&logoColor=white)
+![Windows](https://img.shields.io/badge/Windows-10%2F11-0078D6?logo=windows&logoColor=white)
+
+<img src="docs/demo.gif" alt="HUD do Jarvis: o reator reage à voz, o registro mostra o pedido, a ferramenta usada e a resposta" width="800">
+
+<sub>Gravado no modo demonstração (<code>Jarvis HUD Demo.bat</code>). <a href="docs/demo.mp4">Ver vídeo completo</a>.</sub>
+
+</div>
+
+---
+
+## Destaques
+
+- 🧠 **IA 100% local e gratuita**: Qwen3 8B via Ollama, rodando numa RTX 3060. Sem chave de API, sem mensalidade, funciona offline.
+- 🎙 **Conversa por voz em português**: palavra de ativação "Hey Jarvis", reconhecimento com Whisper na GPU e resposta falada com voz neural e efeito de "voz de IA".
+- 🛠 **36 ferramentas por tool calling**: o modelo decide sozinho qual chamar e encadeia várias num pedido só ("abre o Discord e põe o volume em 40").
+- 👁 **Enxerga a tela**: "que erro é esse no VS Code?" tira um print e analisa com um modelo de visão local (Qwen3-VL). O print não sai do PC.
+- 🌐 **Pesquisa na internet**: busca, lê as páginas e responde com informação atual.
+- 🖥 **HUD estilo Homem de Ferro**: reator animado em Canvas que reage à voz, telemetria ao vivo de CPU, GPU e RAM, e registro da conversa.
+- 🔒 **Segurança de verdade**: ações que mexem em arquivos ou no PC pedem confirmação, e a IA não consegue confirmar sozinha. Nenhuma ferramenta apaga arquivos.
+
+## O que ele faz
+
+| Área | Exemplos de pedido |
+|---|---|
+| **Programas e janelas** | "abre o Discord", "fecha o Brave", "traz o VS Code pra frente", "mostra a área de trabalho" |
+| **Música** | "toca Linkin Park", "toca a playlist lofi pra estudar", "pausa", "próxima", "volume 30" |
+| **Visão** | "o que tem na minha tela?", "que erro é esse?", "lê isso pra mim" |
+| **Internet** | "quem ganhou o jogo ontem?", "qual o preço da RTX 5070?" |
+| **Memória e lembretes** | "anota que a reunião é sexta", "me avisa às 18h30 de ligar pro João" |
+| **Arquivos** *(com confirmação)* | "organiza meus downloads", "desfaz a organização" |
+| **Projetos** | "abre o projeto coach lol" (no VS Code), "quais projetos você conhece?" |
+| **Sistema** | "como tá o PC?", "tira um print", "bloqueia o PC", "desliga em 10 minutos" *(com confirmação)* |
+| **League of Legends** | "quanto ouro eu tenho?", "quais itens o Yasuo tem?" e aviso falado antes do dragão e do Barão |
+| **Rotinas** | "modo jogo", "modo estudo": várias ações com um comando, definidas num JSON |
+
+Também tem ícone na bandeja, **início com o Windows** e a tecla **Ctrl+Alt+J** pra falar sem dizer "Hey Jarvis".
+
+## Como funciona
+
+```mermaid
+flowchart LR
+    A["🎙 Microfone"] --> B["openWakeWord<br/>'Hey Jarvis'"]
+    B --> C["Whisper large-v3-turbo<br/>(GPU)"]
+    C --> D["Cérebro<br/>Qwen3 8B via Ollama"]
+    D -- "tool calling" --> E["36 ferramentas<br/>(Python)"]
+    E -- "resultado" --> D
+    D --> F["Edge TTS<br/>+ efeito de voz"]
+    F --> G["🔊 Resposta falada"]
+    D -. "eventos (SSE)" .-> H["HUD<br/>HTML · CSS · JS"]
+```
+
+1. O **openWakeWord** fica ouvindo só a palavra de ativação, com custo quase zero de CPU.
+2. Depois do bipe, o Jarvis grava até você parar de falar e o **Whisper** transcreve na placa de vídeo.
+3. O **Qwen3** recebe o texto e as 36 ferramentas, descritas em JSON Schema. Ele decide quais chamar, recebe os resultados e monta a resposta.
+4. A resposta vira voz com o **Edge TTS**, e o HUD recebe tudo em tempo real por **Server-Sent Events**.
+
+### Confirmação de ações perigosas
+
+Ferramentas que movem arquivos ou desligam o PC são marcadas como `perigosa=True` e têm uma função `prever()` que **só simula** a ação. Quando a IA chama uma delas, nada é executado: o Jarvis mostra a simulação (*"Vou mover 23 arquivos... Confirma?"*) e só executa se o **próximo pedido do usuário** for um "sim". Qualquer outra coisa cancela.
+
+<div align="center">
+<img src="docs/pensando.png" alt="HUD no estado 'pensando', com o reator em âmbar" width="720">
+</div>
+
+## Tecnologias
+
+| Parte | Tecnologia |
+|---|---|
+| Cérebro | [Ollama](https://ollama.com) + Qwen3 8B (tool calling) |
+| Visão | Qwen3-VL 4B (local) |
+| Palavra de ativação | openWakeWord (`hey_jarvis`, ONNX) |
+| Voz → texto | faster-whisper `large-v3-turbo` com CUDA |
+| Texto → voz | Edge TTS (`pt-BR-AntonioNeural`) + efeito com NumPy/SciPy |
+| HUD | HTML, CSS (conic-gradient, clip-path) e JavaScript (Canvas 2D, EventSource) em janela pywebview |
+| Servidor do HUD | `http.server` da biblioteca padrão + Server-Sent Events |
+| Integrações | psutil, nvidia-smi, pycaw, pyautogui, ytmusicapi, DuckDuckGo (ddgs), trafilatura, API local do LoL |
+
+## Instalação rápida
+
+Requisitos: Windows 10/11, Python 3.11+, placa NVIDIA (recomendado) e [Ollama](https://ollama.com).
+
+```bash
+ollama pull qwen3:8b
+git clone https://github.com/Accelerator13/jarvis.git
+cd jarvis
+python -m venv .venv
+.venv\Scripts\activate
+pip install -r requirements.txt
+```
+
+Depois é só dar duplo clique em **`Jarvis HUD.bat`**. Na primeira vez ele baixa o modelo de visão e o do Whisper.
+Pra ver só o visual, sem microfone e sem IA, use **`Jarvis HUD Demo.bat`**.
+
+Configurações (voz, sensibilidade, cidade, atalho) ficam no `.env`. Veja o `.env.example`.
+
+📖 **[Guia completo](docs/GUIA.md)**: todas as ferramentas, configurações, estrutura do código e como criar uma ferramenta nova.
+
+## Estrutura
+
+```
+jarvis/
+├── jarvis_hud.py     # HUD + modo voz (ponto de entrada principal)
+├── jarvis_voz.py     # modo voz no terminal
+├── main.py           # modo texto
+├── cerebro.py        # loop de tool calling + confirmação de ações
+├── voz/              # microfone, palavra de ativação, Whisper e TTS
+├── hud/              # servidor SSE, telemetria, bandeja e a interface web
+└── ferramentas/      # as 36 ferramentas, uma área por arquivo
+```
+
+Criar uma ferramenta nova é só decorar uma função:
+
+```python
+@ferramenta("Descrição que o modelo lê pra decidir quando usar.",
+            {"cidade": {"type": "string"}}, ["cidade"])
+def minha_ferramenta(cidade):
+    return f"resultado para {cidade}"
+```
+
+## Autor
+
+**Alexandre Pereira de Paula**, desenvolvedor front-end em formação, de Uberlândia (MG).
+
+[GitHub](https://github.com/Accelerator13) · [LinkedIn](https://www.linkedin.com/in/alexandre-pereira1318xd)
+
+<sub>Projeto pessoal de estudo, sem relação com a Marvel ou a Disney. "J.A.R.V.I.S." é usado só como referência ao personagem.</sub>
