@@ -124,5 +124,5 @@ def deve_dar_bom_dia():
 
 def marcar_bom_dia():
     estado = _ler_estado()
-    estado["ultimo_bom_dia"] = date.today().isoformat()
+    estado["ultimo_bom_dia"] = datetime.now().date().isoformat()
     ARQUIVO_ESTADO.write_text(json.dumps(estado), encoding="utf-8")
