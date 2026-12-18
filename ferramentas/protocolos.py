@@ -134,3 +134,67 @@ def tem_perigo(nome):
     """True se algum passo do protocolo pede confirmação sozinho (ex.: desligar o PC)."""
     _, protocolo = achar(nome)
     return bool(protocolo) and any(e_perigosa(p["ferramenta"]) for p in _passos_validos(protocolo)[0])
+
+
+# ---------- "Jarvis, estou em casa" ----------
+
+PROTOCOLO_CHEGADA = "chegando em casa"
+ao_chegar = []  # o HUD toca a animação de inicialização
+
+
+def _status_da_chegada():
+    from datetime import datetime
+
+    partes = []
+    hora = datetime.now().hour
+    saudacao = "Bom dia" if 5 <= hora < 12 else "Boa tarde" if 12 <= hora < 18 else "Boa noite"
+    partes.append(f"{saudacao}, senhor. Bem-vindo de volta. Todos os sistemas online.")
+    try:
+        from . import info
+
+        clima = info.clima()
+        if clima and not clima.lower().startswith(("erro", "não")):
+            partes.append(f"Lá fora: {clima.split('.')[0]}.")
+    except Exception:
+        pass
+    try:
+        from . import briefing
+
+        hoje = briefing._lembretes_de_hoje()
+        if hoje:
+            partes.append(f"Lembretes de hoje: {'; '.join(hoje[:3])}.")
+    except Exception:
+        pass
+    for modulo, prefixo in (("gmail", "E-mail: "), ("orcamentos", "")):
+        try:
+            texto = __import__(f"ferramentas.{modulo}", fromlist=["x"]).resumo_para_briefing()
+            if texto:
+                partes.append(f"{prefixo}{texto}.")
+        except Exception:
+            pass
+    return partes
+
+
+@ferramenta(
+    "Recepção quando o usuário chega em casa: animação de inicialização no HUD, status do dia "
+    "(clima, lembretes, e-mails, clientes para cobrar) e o protocolo 'chegando em casa', se existir. "
+    "Use para 'Jarvis, estou em casa', 'cheguei', 'voltei'.",
+)
+def cheguei_em_casa():
+    for funcao in list(ao_chegar):
+        try:
+            funcao()
+        except Exception:
+            pass
+    partes = _status_da_chegada()
+    chave, protocolo = achar(PROTOCOLO_CHEGADA)
+    if chave and not tem_perigo(chave):
+        passos, _ = _passos_validos(protocolo)
+        falhas = [_descrever_passo(p) for p in passos
+                  if executar(p["ferramenta"], p.get("argumentos") or {}).startswith("Erro")]
+        partes.append(protocolo.get("frase") or "Protocolo de chegada ativado.")
+        if falhas:
+            partes.append(f"Não consegui: {', '.join(falhas)}.")
+    elif chave:
+        partes.append(f"Diga 'protocolo {chave}' quando quiser que eu prepare a casa.")
+    return " ".join(partes)

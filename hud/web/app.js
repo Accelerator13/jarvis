@@ -113,7 +113,10 @@ function barra(id, usado, total) {
   el.querySelector("em").textContent = `${usado.toFixed(1)} / ${total.toFixed(1)} GB`;
 }
 
+let ultimaTelemetria = null;
 function atualizarTelemetria(t) {
+  ultimaTelemetria = t;
+  window.jarvisTelemetria = t; // o holograma 3D mostra os medidores
   medidor("m-cpu", t.cpu, 80, 95);
   barra("b-ram", t.ram_usada, t.ram_total);
   historico.cpu.push(t.cpu);
@@ -204,7 +207,36 @@ function tratar(evento) {
     case "telemetria":
       atualizarTelemetria(evento);
       break;
+    case "chegada":
+      sequenciaDeChegada();
+      break;
   }
+}
+
+/* ---------------- "estou em casa": sequência de inicialização ---------------- */
+function sequenciaDeChegada() {
+  if (document.getElementById("chegada")) return;
+  const t = ultimaTelemetria || {};
+  const linhas = [
+    "INICIANDO PROTOCOLO DE CHEGADA",
+    `REATOR ............ ${t.cpu != null ? "ONLINE" : "100%"}`,
+    `PROCESSADOR ....... ${t.cpu != null ? Math.round(t.cpu) + "%" : "OK"}`,
+    `PLACA DE VÍDEO .... ${t.gpu ? t.gpu.temp + " °C" : "OK"}`,
+    "CASA .............. CONECTADA",
+    "TODOS OS SISTEMAS ONLINE",
+  ];
+  const tela = document.createElement("div");
+  tela.id = "chegada";
+  tela.setAttribute("aria-hidden", "true");
+  tela.innerHTML = `<div class="chegada-anel"></div><pre class="chegada-texto"></pre>
+    <div class="chegada-titulo">BEM-VINDO DE VOLTA</div>`;
+  document.body.appendChild(tela);
+  const pre = tela.querySelector(".chegada-texto");
+  const rapido = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  linhas.forEach((linha, i) => setTimeout(() => { pre.textContent += linha + "\n"; }, rapido ? 0 : 250 + i * 330));
+  setTimeout(() => tela.classList.add("pronto"), rapido ? 0 : 250 + linhas.length * 330);
+  setTimeout(() => tela.classList.add("saindo"), rapido ? 2500 : 4600);
+  setTimeout(() => tela.remove(), rapido ? 2800 : 5400);
 }
 
 function conectar() {
@@ -308,7 +340,54 @@ function prepararApp() {
   $("btn-avisos").addEventListener("click", ativarAvisos);
 }
 
+/* ---------------- falar pelo celular: grava aqui e o PC transcreve ---------------- */
+const NO_CELULAR = !noPC;
+const PODE_GRAVAR = NO_CELULAR && window.isSecureContext && !!navigator.mediaDevices?.getUserMedia && "MediaRecorder" in window;
+let gravador = null;
+let limiteGravacao = null;
+
+async function comecarGravacao() {
+  let fluxo;
+  try {
+    fluxo = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+  } catch {
+    adicionar("aviso", "Sem acesso ao microfone do celular: libere nas permissões do navegador.");
+    return;
+  }
+  const pedacos = [];
+  gravador = new MediaRecorder(fluxo);
+  gravador.addEventListener("dataavailable", (e) => e.data.size && pedacos.push(e.data));
+  gravador.addEventListener("stop", async () => {
+    fluxo.getTracks().forEach((t) => t.stop());
+    document.body.classList.remove("gravando");
+    clearTimeout(limiteGravacao);
+    gravador = null;
+    const audio = new Blob(pedacos, { type: pedacos[0]?.type || "audio/webm" });
+    if (audio.size < 2000) return adicionar("aviso", "Áudio curto demais. Toque, fale e toque de novo.");
+    try {
+      const r = await fetch("/audio", { method: "POST", headers: { "Content-Type": audio.type }, body: audio });
+      if (r.status === 503) adicionar("aviso", "O Jarvis do PC está no modo texto: abra o modo voz para falar pelo celular.");
+      else if (!r.ok) throw new Error(r.status);
+    } catch {
+      adicionar("aviso", "⚠ Não consegui mandar o áudio para o PC.");
+    }
+  });
+  gravador.start();
+  document.body.classList.add("gravando");
+  limiteGravacao = setTimeout(() => gravador?.state === "recording" && gravador.stop(), 20000);
+}
+
+if (PODE_GRAVAR) {
+  $("btn-falar").title = "Toque, fale e toque de novo para enviar";
+  $("btn-falar").setAttribute("aria-label", "Gravar um comando de voz");
+}
+
 $("btn-falar").addEventListener("click", () => {
+  if (PODE_GRAVAR) {
+    if (gravador?.state === "recording") gravador.stop();
+    else comecarGravacao();
+    return;
+  }
   fetch("/ativar", { method: "POST" }).catch(() => adicionar("aviso", "⚠ Não consegui ativar o microfone."));
 });
 

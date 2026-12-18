@@ -28,6 +28,15 @@
     ]
   },
 
+  "chegando em casa": {
+    "frase": "Luzes acesas e sua playlist tocando.",
+    "passos": [
+      {"ferramenta": "controlar_casa", "argumentos": {"dispositivo": "luzes", "acao": "ligar"}},
+      {"ferramenta": "tocar_musica", "argumentos": {"busca": "linkin park", "tipo": "playlist"}},
+      {"ferramenta": "ajustar_volume", "argumentos": {"nivel": 40}}
+    ]
+  },
+
   "festa": {
     "frase": "Protocolo festa ativado. Que comece a festa!",
     "passos": [

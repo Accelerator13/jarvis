@@ -229,6 +229,36 @@ def main(hud=None):
 
     foco.ao_avisar.append(lambda texto: dizer(texto))
     foco.ao_avisar.append(lambda texto: push.enviar_em_segundo_plano("Modo foco", texto))
+
+    # Falar pelo app do celular: o áudio chega aqui, o Whisper transcreve e entra na fila
+    def ouvir_do_celular(dados):
+        try:
+            import io
+
+            from faster_whisper import decode_audio
+
+            texto = transcritor.transcrever(decode_audio(io.BytesIO(dados), sampling_rate=16000))
+        except Exception as erro:
+            print(f"(áudio do celular: {erro})")
+            texto = ""
+        if texto:
+            hud.enfileirar_comando(texto)
+        else:
+            hud.aviso("Não entendi o áudio do celular. Tenta de novo, mais perto do microfone.")
+
+    hud.ao_audio = ouvir_do_celular
+
+    # "Jarvis, estou em casa": animação de inicialização no HUD
+    from ferramentas import protocolos
+
+    protocolos.ao_chegar.append(hud.chegada)
+
+    # Orçamentos parados: avisa uma vez por dia (de manhã) quem precisa ser cobrado
+    from ferramentas import orcamentos
+
+    orcamentos.ao_cobrar.append(lambda texto: dizer(texto))
+    orcamentos.ao_cobrar.append(lambda texto: push.enviar_em_segundo_plano("Cobrar clientes", texto))
+    orcamentos.iniciar_vigia_cobranca()
     vigia_pc.iniciar_vigia()
 
     # Câmera (opcional, vem desligada): "bem-vindo de volta" e gestos com a mão

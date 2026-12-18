@@ -155,6 +155,17 @@ def pedido_de_protocolo(texto):
     return chave
 
 
+def pedido_de_chegada(texto):
+    """'Jarvis, estou em casa' / 'cheguei' / 'voltei' (frases curtas, para não pegar 'cheguei atrasado')."""
+    t = _normalizar(texto)
+    palavras = [p for p in t.split() if p not in ("jarvis", "friday")]
+    if len(palavras) > 5:
+        return False
+    return bool(re.search(r"\b(cheguei|voltei|(estou|to|ja estou|ja to) (em|de volta em|de volta a) casa|"
+                          r"to de volta|estou de volta|cheguei em casa)\b", " ".join(palavras))) and not re.search(
+        r"\b(atrasad|tarde|cedo|ontem|quando)\w*", " ".join(palavras))
+
+
 MAX_HISTORICO = 30  # mensagens guardadas; acima disso as mais antigas são esquecidas
 
 
@@ -250,6 +261,11 @@ class Cerebro:
                 self.pendente = ("executar_protocolo", {"nome": protocolo}, descricao)
             self.historico += [{"role": "user", "content": texto}, {"role": "assistant", "content": resposta}]
             return resposta
+
+        if pedido_de_chegada(texto):  # "estou em casa": recepção completa, sem esperar a IA
+            saida = self._executar("cheguei_em_casa", {})
+            self.historico += [{"role": "user", "content": texto}, {"role": "assistant", "content": saida}]
+            return saida
 
         energia = pedido_de_energia(texto)
         if energia:  # "desliga o computador": vai direto para a confirmação, sem depender da IA

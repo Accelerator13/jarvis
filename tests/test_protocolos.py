@@ -66,3 +66,37 @@ def test_nao_cancela(arquivo, ia, troca_ferramenta):
 def test_listar(arquivo):
     texto = protocolos.listar_protocolos()
     assert "noite: desligar luzes, desligar o PC em 30 minuto(s)" in texto
+
+
+@pytest.mark.parametrize("frase, esperado", [
+    ("Jarvis, estou em casa", True), ("cheguei", True), ("voltei", True), ("tô em casa", True),
+    ("Jarvis, cheguei em casa", True), ("cheguei atrasado na reunião", False),
+    ("quando eu cheguei em casa ontem a luz tinha acabado", False), ("que horas são", False),
+])
+def test_entende_a_chegada(frase, esperado):
+    assert cerebro.pedido_de_chegada(frase) is esperado
+
+
+def test_chegada_anima_o_hud_e_roda_o_protocolo_sem_perigo(arquivo, troca_ferramenta, monkeypatch):
+    dados = json.loads(protocolos.ARQUIVO.read_text(encoding="utf-8"))
+    dados["chegando em casa"] = {"frase": "Luzes acesas.", "passos": [
+        {"ferramenta": "controlar_casa", "argumentos": {"dispositivo": "luzes", "acao": "ligar"}}]}
+    protocolos.ARQUIVO.write_text(json.dumps(dados), encoding="utf-8")
+    casa = troca_ferramenta("controlar_casa", "Luzes ligadas.")
+    monkeypatch.setattr(protocolos, "_status_da_chegada", lambda: ["Bem-vindo de volta."])
+    animou = []
+    monkeypatch.setattr(protocolos, "ao_chegar", [lambda: animou.append(1)])
+    texto = protocolos.cheguei_em_casa()
+    assert animou == [1]
+    assert "Bem-vindo de volta." in texto and "Luzes acesas." in texto
+    assert casa == [("controlar_casa", {"dispositivo": "luzes", "acao": "ligar"})]
+
+
+def test_chegada_nao_roda_protocolo_perigoso_sem_confirmar(arquivo, troca_ferramenta, monkeypatch):
+    dados = json.loads(protocolos.ARQUIVO.read_text(encoding="utf-8"))
+    dados["chegando em casa"] = {"passos": [{"ferramenta": "desligar_pc", "argumentos": {"minutos": 30}}]}
+    protocolos.ARQUIVO.write_text(json.dumps(dados), encoding="utf-8")
+    desligar = troca_ferramenta("desligar_pc", "Desligando.")
+    monkeypatch.setattr(protocolos, "_status_da_chegada", lambda: ["Oi."])
+    texto = protocolos.cheguei_em_casa()
+    assert desligar == [] and "protocolo chegando em casa" in texto

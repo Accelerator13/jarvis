@@ -275,6 +275,15 @@ também precisam da chave do QR code (há testes automáticos conferindo isso). 
 com chave própria (`push_chave.pem`, fora do Git); os celulares inscritos ficam em `push_inscricoes.json`.
 Para tirar um celular, apague esse arquivo e ative o sininho de novo nos que quiser.
 
+### Falar com o Jarvis pelo celular
+
+No app do celular (pelo endereço do Tailscale, que é HTTPS), o **botão de microfone** grava no próprio
+celular: toque, fale e toque de novo (ou espere 20 segundos). O áudio vai para o PC, o Whisper transcreve
+e o Jarvis executa como se você tivesse falado no PC; a resposta aparece no app e é falada no PC.
+Funciona de qualquer lugar. Precisa do Jarvis no **modo voz** (no modo texto o app avisa). Pelo Wi-Fi de
+casa (endereço sem HTTPS) o navegador não libera o microfone, então o botão continua ativando o
+microfone do PC.
+
 ## Integração com o Coach LoL
 
 Se a pasta do Coach LoL estiver na Área de Trabalho (`coach-lol`), o Jarvis HUD abre o coach
@@ -313,6 +322,21 @@ Como o sistema guarda tudo no navegador, o Jarvis lê o **backup** que ele expor
 É **só leitura**: o Jarvis nunca mexe nos seus orçamentos. Os números valem até o último
 backup, e ele avisa quando o backup tem mais de 3 dias. No "bom dia", ele também diz
 quantos clientes há para cobrar. Para abrir outro endereço do sistema: `JARVIS_ORCAMENTO_URL`.
+
+### Montar um PC com o que tem no estoque
+
+**"Jarvis, monta um PC gamer até 5 mil"** ou **"PC para estudar de 3 mil"** (`montar_pc`): ele separa as
+peças do catálogo (processador, placa-mãe, memória, SSD, fonte, gabinete e, para jogos, placa de vídeo),
+usa **só o que tem em estoque** e confere se o soquete do processador combina com a placa-mãe e se a
+memória é DDR4 ou DDR5 como a placa. Testa cada processador como base e fica com a montagem que coloca a
+melhor placa de vídeo (jogos) ou o melhor processador com vídeo integrado (trabalho) dentro do valor.
+É uma **sugestão**: ele não cria orçamento no sistema, e vale conferir a compatibilidade antes de fechar.
+
+### Aviso de cobrança
+
+De segunda a sábado, a partir das 10h, se houver orçamentos parados (pendentes há 3 dias ou vencidos),
+ele avisa **uma vez por dia**, por voz e no celular: quantos são, quanto somam e os 3 maiores clientes.
+`JARVIS_HORA_COBRANCA=9` muda a hora; `JARVIS_AVISO_COBRANCA=0` desliga.
 
 ## Casa inteligente (Smart Life / Tuya e Alexa)
 
@@ -466,6 +490,10 @@ partículas. Ele muda de cor com o estado (azul esperando, dourado pensando) e p
 O Three.js vem junto, na pasta `hud/web/vendor`, então funciona sem internet. A escolha fica salva no
 navegador. Se o PC não tiver WebGL, o botão some e fica o reator clássico.
 
+Em volta do holograma ficam três **medidores holográficos ao vivo**: uso do processador, uso da placa de
+vídeo e temperatura da placa. Eles enchem suavemente e ficam âmbar ou vermelhos quando passam do limite
+(os mesmos do painel Sistema). Na tela pequena do celular eles ficam só no painel, para não apertar.
+
 ## Modo foco
 
 **"Jarvis, modo foco por 50 minutos"** (ou "...com música"):
@@ -509,6 +537,16 @@ Uma frase, várias ações, com **uma** confirmação que lista tudo antes:
 
 Edite `protocolos.json` para criar os seus (cada passo é uma ferramenta + argumentos). Por segurança,
 protocolos não podem organizar pastas nem chamar outro protocolo. Numa atualização, os seus são mantidos.
+
+## "Jarvis, estou em casa"
+
+**"Estou em casa"**, **"cheguei"** ou **"voltei"**: o HUD toca uma sequência de inicialização (anel girando,
+status do PC linha a linha e "BEM-VINDO DE VOLTA") e ele te dá as boas-vindas com o clima, os lembretes
+de hoje, os e-mails novos e os clientes para cobrar. Se existir o protocolo **"chegando em casa"** no
+`protocolos.json` (vem um pronto: acende as luzes, toca uma playlist e põe o volume em 40), ele roda junto,
+sem pedir confirmação, porque nenhum passo dele é perigoso. Se você colocar um passo perigoso, ele só
+avisa para dizer "protocolo chegando em casa" e confirmar. Frases longas como "cheguei atrasado na
+reunião" não ativam.
 
 ## Modo F.R.I.D.A.Y.
 

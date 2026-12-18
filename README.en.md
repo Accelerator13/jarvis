@@ -32,12 +32,12 @@ You say *"Jarvis, que horas são?"* ("what time is it?") and it understands, dec
 
 - 🧠 **Free AI that runs 100% locally**: Qwen3 8B through Ollama, running on an RTX 3060. No API key, no subscription, works offline.
 - 🎙 **Voice conversation**: just say "Jarvis, ..." (or "Hey Jarvis"), with speech recognition by Whisper on the GPU and a neural voice with an "AI voice" effect.
-- 🛠 **82 tools via tool calling**: the model picks which tool to call on its own and chains several in one request ("open Discord and set the volume to 40").
+- 🛠 **84 tools via tool calling**: the model picks which tool to call on its own and chains several in one request ("open Discord and set the volume to 40").
 - 👁 **Sees the screen**: "what's this error in VS Code?" takes a screenshot and analyzes it with a local vision model (Qwen3-VL). The screenshot never leaves the PC.
 - 🌐 **Searches the web**: finds and reads pages, then answers with current information.
 - 🖥 **Iron Man-style HUD**: an animated Canvas reactor that reacts to the voice, live CPU, GPU and RAM telemetry, and a conversation log.
 - 🔒 **Real safety**: actions that touch files or the PC ask for confirmation, and the AI cannot confirm on its own. No tool deletes files.
-- ✅ **Tested**: 203 automated tests run on GitHub Actions on every push, and the `.exe` installer is built and published by GitHub Actions too.
+- ✅ **Tested**: 220 automated tests run on GitHub Actions on every push, and the `.exe` installer is built and published by GitHub Actions too.
 
 ## What it does
 
@@ -71,6 +71,10 @@ You say *"Jarvis, que horas são?"* ("what time is it?") and it understands, dec
 | **Finances** | "how much did I spend this month?": reads my finance spreadsheet's CSV and compares it with the previous month |
 | **Weekly recap** | on Sunday night it tells you on its own: gaming hours, focus, commands, sales, spending and next week's calendar |
 | **Turn on the PC from the phone** | "how do I turn on the PC from my phone?": shows the MAC address and the Wake-on-LAN steps |
+| **"I'm home"** | boot animation on the HUD, a welcome with weather, reminders and e-mail, and the arrival protocol (lights and music) |
+| **Voice from the phone** | the app's mic button records on the phone, the PC transcribes it with Whisper and runs it, from anywhere |
+| **Build a PC** | "build a gaming PC under 5k": picks in-stock parts from my quote system, checking socket and DDR4/DDR5 |
+| **Follow-up alert** | in the morning, it warns about stalled quotes, how much they add up to and who to call first |
 
 It also has a tray icon, **start with Windows**, the **Ctrl+Alt+J** shortcut to talk without the wake word, **automatic updates** from GitHub and a **phone app**: on home Wi-Fi or from anywhere through Tailscale, installable on the home screen, with **push notifications** for reminders and PC alerts.
 
@@ -81,7 +85,7 @@ flowchart LR
     A["🎙 Microphone"] --> B["Wake word<br/>'Jarvis'"]
     B --> C["Whisper large-v3-turbo<br/>(GPU)"]
     C --> D["Brain<br/>Qwen3 8B via Ollama"]
-    D -- "tool calling" --> E["82 tools<br/>(Python)"]
+    D -- "tool calling" --> E["84 tools<br/>(Python)"]
     E -- "result" --> D
     D --> F["Edge TTS<br/>+ voice effect"]
     F --> G["🔊 Spoken answer"]
@@ -90,7 +94,7 @@ flowchart LR
 
 1. The assistant keeps listening for its name with almost no CPU cost.
 2. Whisper transcribes the request on the graphics card.
-3. **Qwen3** receives the text and the 82 tools, described in JSON Schema. It decides which ones to call, gets the results and writes the answer.
+3. **Qwen3** receives the text and the 84 tools, described in JSON Schema. It decides which ones to call, gets the results and writes the answer.
 4. The answer becomes speech with **Edge TTS**, and the HUD receives everything in real time through **Server-Sent Events**.
 
 ### Lessons from real use
@@ -108,6 +112,28 @@ Tools that move files or shut down the PC are marked `perigosa=True` (dangerous)
 <div align="center">
 <img src="docs/pensando.png" alt="HUD in the 'thinking' state, with the reactor in amber" width="720">
 </div>
+
+## Technical challenges (case study)
+
+The problems that took the most work, and what I learned solving each one:
+
+- **Hearing "Jarvis" in Portuguese.** openWakeWord only ships an English "Hey Jarvis" model, and it barely
+  fired on "Jarvis, abre o Discord". I added a second layer: a fast Whisper pass (no beam search) over short
+  speech chunks plus a regex that accepts the variations it hears ("jarves", "djarvis", "jarbas"...). For
+  Friday mode I removed "sexta-feira" from the list after it broke name detection at the end of sentences.
+- **An AI that can't confirm itself.** Risky actions have a `prever()` function that only simulates. The
+  "yes" must be the **user's next request**, never the model's reply, and tests prove that neither the model
+  calling the tool again nor a protocol can skip that step.
+- **Small model, big mistakes.** Qwen3 8B sometimes answered "I can't" without trying, or wrote the tool
+  call as text. Common requests ("open X", "shut down the PC", "night protocol", "I'm home") got
+  **shortcuts that don't depend on the model**, and the brain recognizes tool calls written as text.
+- **A secure phone app with no cloud server.** The HUD is an `http.server` with Server-Sent Events. Away
+  from home, Tailscale provides HTTPS, and the server requires a cookie key even for requests arriving via
+  the proxy's `127.0.0.1` (the test `test_pedido_pelo_tailscale_serve_precisa_da_chave` exists because that
+  was a real hole I found).
+- **Shipping to people who don't code.** An Inno Setup installer built by GitHub Actions sets up Python,
+  libraries, Ollama and the models; Jarvis updates itself from Releases without touching personal files.
+  The tests run with no GPU, microphone or internet, with everything external mocked.
 
 ## Tech stack
 
@@ -177,7 +203,7 @@ jarvis/
 ├── cerebro.py        # tool-calling loop + action confirmation
 ├── voz/              # microphone, wake word, Whisper and TTS
 ├── hud/              # SSE server, telemetry, tray and the web interface
-├── ferramentas/      # the 82 tools, one area per file
+├── ferramentas/      # the 84 tools, one area per file
 ├── tests/            # automated tests (pytest)
 └── instalador/       # .exe installer (Inno Setup) and automatic setup
 ```

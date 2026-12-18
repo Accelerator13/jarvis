@@ -101,3 +101,31 @@ def test_icones_do_app_sao_publicos_mas_o_hud_nao(hud):
 def test_nao_sai_da_pasta_do_hud(hud):
     assert pedir(hud, "/../celular.token")[0] == 404
     assert pedir(hud, "/%2e%2e/celular.token")[0] == 404
+
+
+def _enviar_audio(hud, cabecalhos, dados):
+    pedido = urllib.request.Request(f"http://127.0.0.1:{hud.porta}/audio", headers=cabecalhos, data=dados)
+    try:
+        with urllib.request.urlopen(pedido, timeout=5) as r:
+            return r.status
+    except urllib.error.HTTPError as erro:
+        return erro.code
+
+
+def test_audio_do_celular_precisa_da_chave_e_do_modo_voz(hud):
+    import threading
+
+    recebido = threading.Event()
+    chegou = []
+    com_chave = {**PROXY, "Cookie": f"jarvis={hud.token}"}
+    assert _enviar_audio(hud, PROXY, b"x" * 3000) == 403
+    assert _enviar_audio(hud, com_chave, b"x" * 3000) == 503  # modo texto: ninguém transcreve
+    hud.ao_audio = lambda dados: (chegou.append(dados), recebido.set())
+    assert _enviar_audio(hud, com_chave, b"x" * 3000) == 202
+    assert recebido.wait(2) and chegou == [b"x" * 3000]
+    assert _enviar_audio(hud, {**com_chave, "Content-Length": str(servidor.LIMITE_AUDIO + 1)}, b"") in (413, 400)
+
+
+def test_enfileirar_comando(hud):
+    hud.enfileirar_comando("  que horas são  ")
+    assert hud.comando_digitado() == "que horas são"

@@ -101,6 +101,8 @@ TEXTOS_ESTADO = {
 }
 
 
+LIMITE_AUDIO = 5_000_000  # ~5 MB: uns 30 s de áudio do celular
+
 class Hud:
     def __init__(self, porta=8765, celular=False):
         self.porta_desejada = porta
@@ -116,6 +118,7 @@ class Hud:
         self._ultimo_nivel = 0.0
         self.ao_ativar = None  # o modo voz registra aqui: começa a ouvir sem "Hey Jarvis"
         self.ao_coach = None   # recebe os avisos do Coach LoL (POST /coach)
+        self.ao_audio = None   # recebe o áudio gravado no app do celular (POST /audio)
 
     # ---------- servidor ----------
 
@@ -276,6 +279,18 @@ class Hud:
                     if isinstance(evento, dict) and hud.ao_coach:
                         threading.Thread(target=hud.ao_coach, args=(evento,), daemon=True).start()
                     return
+                if self.path == "/audio":
+                    # Áudio gravado no app do celular: o PC transcreve com o Whisper e executa
+                    tamanho = int(self.headers.get("Content-Length", 0))
+                    if not hud.ao_audio or not 0 < tamanho <= LIMITE_AUDIO:
+                        self.send_response(503 if not hud.ao_audio else 413)
+                        self.end_headers()
+                        return
+                    dados = self.rfile.read(tamanho)
+                    self.send_response(202)
+                    self.end_headers()
+                    threading.Thread(target=hud.ao_audio, args=(dados,), daemon=True).start()
+                    return
                 if self.path == "/push/inscrever":
                     from . import push
 
@@ -399,6 +414,10 @@ class Hud:
         self._persona = {"tipo": "persona", "titulo": titulo}
         self.emitir("persona", titulo=titulo)
 
+    def chegada(self):
+        """'Estou em casa': o HUD toca a sequência de inicialização."""
+        self.emitir("chegada")
+
     def coach(self, texto):
         self.emitir("coach", texto=texto)
 
@@ -419,6 +438,11 @@ class Hud:
             self.ao_ativar()
 
     # ---------- comandos digitados na página ----------
+
+    def enfileirar_comando(self, texto):
+        """Coloca um comando na fila, como se tivesse sido digitado."""
+        if texto and texto.strip():
+            self._comandos.put(texto.strip()[:500])
 
     def comando_digitado(self):
         try:

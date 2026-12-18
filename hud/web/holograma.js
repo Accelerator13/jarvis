@@ -125,6 +125,90 @@ const feixe = new THREE.Mesh(new THREE.CylinderGeometry(2.4, 1.2, 2.4, 64, 1, tr
 feixe.position.y = -1.2;
 cena.add(feixe);
 
+/* ---------------- telemetria do PC em volta do holograma ---------------- */
+// Três medidores holográficos (CPU, GPU, temperatura da placa) que acompanham o PC ao vivo.
+// A cor segue o estado do Jarvis e vira âmbar/vermelho quando o valor passa do limite.
+const AMBAR = new THREE.Color(0xffb547), VERMELHO = new THREE.Color(0xff4d6d);
+const painel = new THREE.Group();
+let painelCabe = true;
+cena.add(painel);
+
+function texturaTexto() {
+  const c = document.createElement("canvas");
+  c.width = 256; c.height = 128;
+  const textura = new THREE.CanvasTexture(c);
+  return { c, g: c.getContext("2d"), textura };
+}
+
+function criarMedidor(rotulo, max, alerta, perigo, unidade) {
+  const m = { rotulo, max, alerta, perigo, unidade, valor: null, mostrado: -1, grupo: new THREE.Group() };
+  m.fundo = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.025, 6, 96), aditivo({ color: cor, opacity: 0.18 }));
+  m.grupo.add(m.fundo);
+  m.matPreenche = new THREE.MeshBasicMaterial({ color: cor, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false });
+  m.preenche = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.05, 6, 96, 0.001), m.matPreenche);
+  m.preenche.rotation.z = Math.PI / 2; // começa no topo
+  m.preenche.scale.x = -1;             // e enche no sentido horário
+  m.grupo.add(m.preenche);
+  for (let i = 0; i < 24; i++) { // risquinhos
+    const a = (i / 24) * Math.PI * 2;
+    const risco = new THREE.Mesh(new THREE.BoxGeometry(0.012, i % 6 ? 0.05 : 0.1, 0.01), aditivo({ color: cor, opacity: 0.35 }));
+    risco.position.set(Math.cos(a) * 0.78, Math.sin(a) * 0.78, 0);
+    risco.rotation.z = a + Math.PI / 2;
+    m.grupo.add(risco);
+  }
+  m.txt = texturaTexto();
+  m.matTexto = new THREE.SpriteMaterial({ map: m.txt.textura, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+  m.texto = new THREE.Sprite(m.matTexto);
+  m.texto.scale.set(1.2, 0.6, 1);
+  m.grupo.add(m.texto);
+  painel.add(m.grupo);
+  return m;
+}
+
+const medidores = {
+  cpu: criarMedidor("CPU", 100, 80, 95, "%"),
+  gpu: criarMedidor("GPU", 100, 85, 97, "%"),
+  temp: criarMedidor("TEMP", 100, 75, 85, "°"),
+};
+
+function desenharTexto(m, corTexto) {
+  const { g, c, textura } = m.txt;
+  g.clearRect(0, 0, c.width, c.height);
+  g.fillStyle = corTexto;
+  g.textAlign = "center";
+  g.font = "600 56px 'Share Tech Mono', monospace";
+  g.fillText(m.valor == null ? "--" : `${Math.round(m.valor)}${m.unidade}`, 128, 62);
+  g.font = "26px 'Share Tech Mono', monospace";
+  g.globalAlpha = 0.75;
+  g.fillText(m.rotulo, 128, 102);
+  g.globalAlpha = 1;
+  textura.needsUpdate = true;
+}
+
+function atualizarMedidor(m, corBase) {
+  const alvo = m.valor == null ? 0 : Math.max(0, Math.min(1, m.valor / m.max));
+  m.mostrado = m.mostrado < 0 ? alvo : m.mostrado + (alvo - m.mostrado) * 0.08; // anda suave
+  const arco = Math.max(0.001, m.mostrado * Math.PI * 2);
+  if (Math.abs(arco - (m.preenche.userData.arco || 0)) > 0.01) {
+    m.preenche.geometry.dispose();
+    m.preenche.geometry = new THREE.TorusGeometry(0.62, 0.05, 6, 96, arco);
+    m.preenche.userData.arco = arco;
+  }
+  const c = m.valor >= m.perigo ? VERMELHO : m.valor >= m.alerta ? AMBAR : corBase;
+  m.matPreenche.color.copy(c);
+  const chave = `${m.valor == null ? "-" : Math.round(m.valor)}|${c.getHexString()}`;
+  if (chave !== m.chave) { m.chave = chave; desenharTexto(m, `#${c.getHexString()}`); }
+}
+
+function posicionarPainel(emPe) {
+  const lista = Object.values(medidores);
+  lista.forEach((m, i) => {
+    if (emPe) m.grupo.position.set((i - 1) * 1.75, -3.35, 0.4);           // celular: fileira embaixo
+    else m.grupo.position.set(i === 1 ? 0 : (i === 0 ? -3.55 : 3.55), i === 1 ? -2.75 : 0.55, 0.4); // PC: dos lados e embaixo
+    m.grupo.scale.setScalar(emPe ? 0.78 : 0.82);
+  });
+}
+
 /* ---------------- liga / desliga ---------------- */
 let ligado = false;
 function ler() { try { return localStorage.getItem("jarvis-holograma") === "1"; } catch { return false; } }
@@ -148,6 +232,8 @@ function ajustar() {
   camera.aspect = w / h;
   camera.position.z = w < h ? 9.5 : 7.2; // celular em pé: afasta um pouco
   camera.updateProjectionMatrix();
+  posicionarPainel(w < h);
+  painelCabe = w >= 480; // no celular os medidores já aparecem no painel "Sistema"
 }
 window.addEventListener("resize", ajustar);
 
@@ -199,6 +285,18 @@ function animar(agora) {
   }
   geoParticulas.attributes.position.needsUpdate = true;
   matParticulas.size = 0.03 + nivel * 0.03;
+
+  // medidores do PC: valores vindos da telemetria do HUD
+  const tel = window.jarvisTelemetria;
+  medidores.cpu.valor = tel?.cpu ?? null;
+  medidores.gpu.valor = tel?.gpu?.uso ?? null;
+  medidores.temp.valor = tel?.gpu?.temp ?? null;
+  painel.visible = Boolean(tel) && painelCabe;
+  for (const m of Object.values(medidores)) {
+    atualizarMedidor(m, cor);
+    m.grupo.rotation.y = Math.sin(t * 0.5 + m.grupo.position.x) * 0.18; // leve balanço
+    m.fundo.rotation.z = giro * 0.3;
+  }
 
   disco.rotation.z = giro * 0.2;
   disco.material.opacity = 0.08 + energia * 0.1;
