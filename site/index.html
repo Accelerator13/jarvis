@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>J.A.R.V.I.S. · Assistente por voz com IA local</title>
+<meta name="description" content="Assistente pessoal por voz para Windows, inspirado no Homem de Ferro, com IA rodando 100% no próprio PC. 82 ferramentas, holograma 3D, gestos, casa inteligente e app no celular.">
+<meta name="theme-color" content="#02060b">
+<meta property="og:title" content="J.A.R.V.I.S. · Assistente por voz com IA local">
+<meta property="og:description" content="Fale “Jarvis, …” e ele faz no seu PC. IA 100% local, sem API paga.">
+<meta property="og:image" content="https://accelerator13.github.io/jarvis/img/hud.webp">
+<link rel="icon" href="img/icone.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<a class="pular" href="#conteudo"><span lang="pt-BR">Pular para o conteúdo</span><span lang="en">Skip to content</span></a>
+
+<header class="topo">
+  <a class="marca" href="#"><img src="img/icone.png" alt="" width="28" height="28"> J.A.R.V.I.S.</a>
+  <nav aria-label="Seções">
+    <a href="#recursos"><span lang="pt-BR">Recursos</span><span lang="en">Features</span></a>
+    <a href="#como"><span lang="pt-BR">Como funciona</span><span lang="en">How it works</span></a>
+    <a href="#instalar"><span lang="pt-BR">Instalar</span><span lang="en">Install</span></a>
+  </nav>
+  <button type="button" class="idioma" id="idioma" aria-label="Mudar idioma / Change language">EN</button>
+</header>
+
+<main id="conteudo">
+  <section class="hero">
+    <div class="hero-texto">
+      <p class="selo"><span lang="pt-BR">IA 100% local · sem API paga</span><span lang="en">100% local AI · no paid API</span></p>
+      <h1>J.A.R.V.I.S.</h1>
+      <p class="lead" lang="pt-BR">Você diz <em>“Jarvis, apaga a luz e toca Linkin Park”</em> e ele entende, decide o que fazer, faz no seu PC e responde falando.</p>
+      <p class="lead" lang="en">You say <em>“Jarvis, turn off the light and play Linkin Park”</em> and it understands, decides what to do, does it on your PC and answers out loud.</p>
+      <div class="acoes">
+        <a class="btn principal" id="baixar" href="https://github.com/Accelerator13/jarvis/releases/latest">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0-5-5m5 5 5-5M4 19h16"/></svg>
+          <span lang="pt-BR">Baixar para Windows</span><span lang="en">Download for Windows</span>
+        </a>
+        <a class="btn" href="https://github.com/Accelerator13/jarvis">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 19c-4 1.5-4-2-6-2.5m12 5v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6 0 0 0-1.3-3.2 4.2 4.2 0 0 0-.1-3.2s-1-.3-3.4 1.3a11.6 11.6 0 0 0-6 0C6.8 2.3 5.8 2.6 5.8 2.6a4.2 4.2 0 0 0-.1 3.2A4.6 4.6 0 0 0 4.4 9c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V22"/></svg>
+          <span lang="pt-BR">Código no GitHub</span><span lang="en">Code on GitHub</span>
+        </a>
+      </div>
+      <p class="versao" id="versao"><span lang="pt-BR">Windows 10/11 · instalador gratuito</span><span lang="en">Windows 10/11 · free installer</span></p>
+      <ul class="numeros" aria-label="Números do projeto">
+        <li><strong>82</strong><span lang="pt-BR">ferramentas</span><span lang="en">tools</span></li>
+        <li><strong>203</strong><span lang="pt-BR">testes automáticos</span><span lang="en">automated tests</span></li>
+        <li><strong>0</strong><span lang="pt-BR">reais de API</span><span lang="en">paid APIs</span></li>
+      </ul>
+    </div>
+    <figure class="hero-video">
+      <video src="demo.mp4" poster="img/hud.webp" controls muted playsinline preload="none" width="1280" height="800"></video>
+      <figcaption><span lang="pt-BR">Demonstração do HUD (94 s)</span><span lang="en">HUD demo (94 s)</span></figcaption>
+    </figure>
+  </section>
+
+  <section id="recursos" class="secao">
+    <h2><span lang="pt-BR">O que ele faz</span><span lang="en">What it does</span></h2>
+    <div class="grade">
+      <article class="cartao"><span class="ico" aria-hidden="true">🎙️</span><h3><span lang="pt-BR">Conversa por voz</span><span lang="en">Voice conversation</span></h3><p lang="pt-BR">"Jarvis, …" em português, reconhecimento com Whisper na placa de vídeo e voz neural. Pode aprender a sua voz e ignorar a TV.</p><p lang="en">"Jarvis, …" in Portuguese, Whisper speech recognition on the GPU and a neural voice. It can learn your voice and ignore the TV.</p></article>
+      <article class="cartao"><span class="ico" aria-hidden="true">🧠</span><h3><span lang="pt-BR">82 ferramentas</span><span lang="en">82 tools</span></h3><p lang="pt-BR">A IA escolhe sozinha qual usar (tool calling) e encadeia várias num pedido: programas, música, sistema, arquivos, web.</p><p lang="en">The AI picks which one to use (tool calling) and chains several in one request: apps, music, system, files, web.</p></article>
+      <article class="cartao"><span class="ico" aria-hidden="true">🌀</span><h3><span lang="pt-BR">Holograma 3D</span><span lang="en">3D hologram</span></h3><p lang="pt-BR">HUD estilo Homem de Ferro com reator em Three.js que muda de cor e pulsa com a voz, e telemetria do PC ao vivo.</p><p lang="en">Iron Man-style HUD with a Three.js reactor that changes color and pulses with the voice, plus live PC telemetry.</p></article>
+      <article class="cartao"><span class="ico" aria-hidden="true">✋</span><h3><span lang="pt-BR">14 gestos</span><span lang="en">14 gestures</span></h3><p lang="pt-BR">Pela webcam: mão aberta pausa, V passa a música, joinha muda o volume. Você escolhe o que cada gesto faz.</p><p lang="en">Through the webcam: open palm pauses, V skips, thumbs up changes the volume. You choose what each gesture does.</p></article>
+      <article class="cartao"><span class="ico" aria-hidden="true">🏠</span><h3><span lang="pt-BR">Casa inteligente</span><span lang="en">Smart home</span></h3><p lang="pt-BR">Luzes e tomadas Tuya/Smart Life direto pela rede, e a Alexa por voz. Protocolos como "noite" e "saindo de casa".</p><p lang="en">Tuya/Smart Life lights and plugs over the local network, and Alexa by voice. Protocols like "night" and "leaving home".</p></article>
+      <article class="cartao"><span class="ico" aria-hidden="true">📱</span><h3><span lang="pt-BR">App no celular</span><span lang="en">Phone app</span></h3><p lang="pt-BR">Instalável na tela inicial, de qualquer lugar pelo Tailscale, com notificações de lembretes e alertas do PC.</p><p lang="en">Installable on the home screen, from anywhere through Tailscale, with notifications for reminders and PC alerts.</p></article>
+      <article class="cartao"><span class="ico" aria-hidden="true">💼</span><h3><span lang="pt-BR">Carreira</span><span lang="en">Career</span></h3><p lang="pt-BR">Procura vagas, adapta o currículo sem inventar nada, simula entrevistas com nota e treina inglês por conversa.</p><p lang="en">Finds job openings, tailors the resume without making anything up, runs mock interviews with scores and practices English.</p></article>
+      <article class="cartao"><span class="ico" aria-hidden="true">☀️</span><h3><span lang="pt-BR">Bom dia e semana</span><span lang="en">Morning and weekly briefs</span></h3><p lang="pt-BR">Clima, agenda, e-mails, lembretes e notícias de manhã; no domingo, o resumo da semana com jogos, foco e gastos.</p><p lang="en">Weather, calendar, e-mail, reminders and news in the morning; on Sunday, a weekly recap with games, focus and spending.</p></article>
+      <article class="cartao"><span class="ico" aria-hidden="true">🛡️</span><h3><span lang="pt-BR">Seguro de verdade</span><span lang="en">Actually safe</span></h3><p lang="pt-BR">Ações arriscadas pedem o seu "sim" e a IA não consegue confirmar sozinha. Nenhuma ferramenta apaga arquivos.</p><p lang="en">Risky actions need your "yes" and the AI can't confirm on its own. No tool deletes files.</p></article>
+    </div>
+  </section>
+
+  <section class="secao galeria" aria-label="Capturas de tela">
+    <figure><img src="img/holograma.webp" alt="HUD com o holograma 3D do reator falando" loading="lazy" width="1280" height="800"><figcaption><span lang="pt-BR">Holograma 3D</span><span lang="en">3D hologram</span></figcaption></figure>
+    <figure><img src="img/pensando.webp" alt="HUD no estado pensando, com o reator dourado" loading="lazy" width="1280" height="800"><figcaption><span lang="pt-BR">Pensando</span><span lang="en">Thinking</span></figcaption></figure>
+    <figure><img src="img/gestos.webp" alt="Guia ilustrado com os 14 gestos" loading="lazy" width="1280" height="900"><figcaption><span lang="pt-BR">Guia de gestos</span><span lang="en">Gesture guide</span></figcaption></figure>
+  </section>
+
+  <section id="como" class="secao">
+    <h2><span lang="pt-BR">Como funciona</span><span lang="en">How it works</span></h2>
+    <ol class="fluxo">
+      <li><b>🎙️ Whisper</b><span lang="pt-BR">transcreve a sua fala na placa de vídeo</span><span lang="en">transcribes your speech on the GPU</span></li>
+      <li><b>🧠 Qwen3 · Ollama</b><span lang="pt-BR">entende e escolhe as ferramentas</span><span lang="en">understands and picks the tools</span></li>
+      <li><b>🛠️ Python</b><span lang="pt-BR">executa no PC, na casa, no celular</span><span lang="en">runs on the PC, the home, the phone</span></li>
+      <li><b>🔊 Voz neural</b><span lang="pt-BR">responde falando e o HUD anima</span><span lang="en">answers out loud and the HUD animates</span></li>
+    </ol>
+    <p class="nota" lang="pt-BR">Tudo roda no seu computador: a IA, o reconhecimento de voz, a câmera e a sua impressão de voz. Nada de assinatura nem chave de API.</p>
+    <p class="nota" lang="en">Everything runs on your computer: the AI, speech recognition, the camera and your voiceprint. No subscription, no API key.</p>
+  </section>
+
+  <section id="instalar" class="secao instalar">
+    <h2><span lang="pt-BR">Instalar</span><span lang="en">Install</span></h2>
+    <ol class="passos">
+      <li lang="pt-BR">Baixe o <b>Jarvis-Setup.exe</b> e abra. Se o Windows avisar, clique em <i>Mais informações → Executar assim mesmo</i>.</li>
+      <li lang="en">Download <b>Jarvis-Setup.exe</b> and run it. If Windows warns you, click <i>More info → Run anyway</i>.</li>
+      <li lang="pt-BR">No final, ele configura sozinho o Python, as bibliotecas, o Ollama e os modelos de IA (cerca de 8 GB, só na primeira vez).</li>
+      <li lang="en">At the end it sets up Python, the libraries, Ollama and the AI models by itself (about 8 GB, first time only).</li>
+      <li lang="pt-BR">Abra pelo atalho e diga: <em>“Jarvis, que horas são?”</em>. Depois ele se atualiza sozinho.</li>
+      <li lang="en">Open it from the shortcut and say: <em>“Jarvis, what time is it?”</em>. After that, it updates itself.</li>
+    </ol>
+    <p class="requisitos" lang="pt-BR">Requisitos: Windows 10/11 64 bits, uns 15 GB livres, 16 GB de RAM e placa NVIDIA recomendados. Fala e entende português.</p>
+    <p class="requisitos" lang="en">Requirements: 64-bit Windows 10/11, about 15 GB free, 16 GB RAM and an NVIDIA GPU recommended. Speaks and understands Portuguese.</p>
+    <a class="btn principal" href="https://github.com/Accelerator13/jarvis/releases/latest"><span lang="pt-BR">Baixar o instalador</span><span lang="en">Download the installer</span></a>
+  </section>
+</main>
+
+<footer class="rodape">
+  <p><span lang="pt-BR">Feito por</span><span lang="en">Made by</span> <strong>Alexandre Pereira de Paula</strong> · <span lang="pt-BR">desenvolvedor front-end júnior, Uberlândia</span><span lang="en">junior front-end developer, Brazil</span></p>
+  <p class="links"><a href="https://github.com/Accelerator13">GitHub</a> · <a href="https://www.linkedin.com/in/alexandre-pereira1318xd">LinkedIn</a> · <a href="https://github.com/Accelerator13/Portfolio"><span lang="pt-BR">Portfólio</span><span lang="en">Portfolio</span></a></p>
+  <p class="aviso"><span lang="pt-BR">Projeto pessoal de estudo, sem ligação com a Marvel ou a Disney.</span><span lang="en">Personal study project, not affiliated with Marvel or Disney.</span></p>
+</footer>
+<script src="site.js"></script>
+</body>
+</html>

@@ -50,15 +50,16 @@ class Transcritor:
         return "" if not texto or ALUCINACOES.search(texto) else texto
 
     def transcrever(self, audio):
+        ingles = getattr(self, "idioma", "pt") == "en"  # treino de inglês
         segmentos, _ = self.modelo.transcribe(
             audio,
-            language="pt",
+            language="en" if ingles else "pt",
             beam_size=5,
             vad_filter=True,
-            initial_prompt=DICA,
+            initial_prompt="Jarvis." if ingles else DICA,
             condition_on_previous_text=False,
         )
         texto = " ".join(s.text.strip() for s in segmentos).strip()
-        if not texto or ALUCINACOES.search(texto):
+        if not texto or (not ingles and ALUCINACOES.search(texto)):
             return ""
         return texto

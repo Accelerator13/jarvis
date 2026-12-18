@@ -69,7 +69,7 @@ def normalizar(texto):
     return " ".join("".join(c if c.isalnum() or c == " " else " " for c in texto).split())
 
 
-NOME = re.compile(r"\b(jarvis|jarves|jarvez|jarviz|djarvis|jarbas|javis|jervis|jarvi)\b", re.IGNORECASE)
+NOME = re.compile(r"\b(jarvis|jarves|jarvez|jarviz|djarvis|jarbas|javis|jervis|jarvi|friday|fraide|fraidei)\b", re.IGNORECASE)
 CHAMADAS = {"ei", "hey", "oi", "ô", "fala", "alô", "alo", "opa", "eai", "eaí"}
 
 
@@ -125,6 +125,31 @@ def main(hud=None):
 
     hud.estado("iniciando", "Carregando a voz")
     fala = Fala(voz=VOZ, velocidade=VELOCIDADE_FALA, tom=TOM_FALA, efeito_ia=EFEITO_IA)
+    from ferramentas import personalidade
+
+    def aplicar_persona(nome):
+        """J.A.R.V.I.S. ou F.R.I.D.A.Y.: troca a voz e o nome no HUD."""
+        p = personalidade.dados(nome)
+        fala.voz = p["voz"] or VOZ
+        fala.velocidade = p["velocidade"] or VELOCIDADE_FALA
+        fala.tom = p["tom"] or TOM_FALA
+        fala.efeito_ia = EFEITO_IA if p["efeito"] is None else p["efeito"]
+        hud.persona(p["titulo"])
+
+    personalidade.ao_trocar.append(aplicar_persona)
+    aplicar_persona(personalidade.atual())
+
+    # Treino de inglês: voz e reconhecimento em inglês enquanto durar
+    from ferramentas import treinos
+
+    def trocar_idioma(idioma):
+        transcritor.idioma = idioma
+        if idioma == "en":
+            fala.voz, fala.velocidade, fala.tom = os.getenv("JARVIS_VOZ_INGLES", "en-US-AndrewNeural"), "-6%", "+0Hz"
+        else:
+            aplicar_persona(personalidade.atual())
+
+    treinos.ao_mudar_idioma.append(trocar_idioma)
     fala.ao_falar = hud.envelope_fala
     hud.estado("iniciando", "Carregando o reconhecimento de voz")
     transcritor = Transcritor(WHISPER_MODELO)
@@ -191,6 +216,13 @@ def main(hud=None):
     from ferramentas import escrita
 
     escrita.iniciar_rastreio()
+
+    # Resumo da semana: conta o tempo de jogo e, domingo à noite, resume a semana
+    from ferramentas import semana
+
+    semana.ao_resumo.append(lambda texto: dizer(texto))
+    semana.ao_resumo.append(lambda texto: push.enviar_em_segundo_plano("Sua semana", texto))
+    semana.iniciar(jarvis.perguntar)
 
     # Modo foco: avisos de "faltam 5 minutos" e "acabou"
     from ferramentas import foco

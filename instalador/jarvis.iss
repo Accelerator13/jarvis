@@ -53,10 +53,11 @@ Name: "admin"; Description: "{cm:TarefaAdmin}"; Flags: unchecked
 
 [Files]
 Source: "..\*"; DestDir: "{app}"; \
-  Excludes: "\.git,\.github,\instalador,\.venv,\tests,\.pytest_cache,\pytest.ini,\requirements-dev.txt,__pycache__,*.pyc,*.log,\.env,\env,\docs\*.mp4,\docs\*.gif,\memoria.json,\lembretes.json,\estado.json,\celular.token,\google_*.json,\devices.json,\snapshot.json,\tinytuya.json,\tuya-raw.json,\ultima_organizacao.json,\versao.txt,\modelos,\gestos.json,\voz_dono.json,\push_chave.pem,\push_inscricoes.json,\curriculo.json,\vagas.json,\rotinas.json"; \
+  Excludes: "\.git,\.github,\instalador,\.venv,\tests,\.pytest_cache,\pytest.ini,\requirements-dev.txt,__pycache__,*.pyc,*.log,\.env,\env,\docs\*.mp4,\docs\*.gif,\memoria.json,\lembretes.json,\estado.json,\celular.token,\google_*.json,\devices.json,\snapshot.json,\tinytuya.json,\tuya-raw.json,\ultima_organizacao.json,\versao.txt,\modelos,\gestos.json,\voz_dono.json,\push_chave.pem,\push_inscricoes.json,\curriculo.json,\vagas.json,\rotinas.json,\protocolos.json,\estatisticas.json,\treinos.json,\site"; \
   Flags: recursesubdirs ignoreversion createallsubdirs
 ; As rotinas são editadas pelo usuário: numa atualização, mantém as dele
 Source: "..\rotinas.json"; DestDir: "{app}"; Flags: onlyifdoesntexist
+Source: "..\protocolos.json"; DestDir: "{app}"; Flags: onlyifdoesntexist
 Source: "configurar.ps1"; DestDir: "{app}"; Flags: ignoreversion
 Source: "Jarvis.vbs"; DestDir: "{app}"; Flags: ignoreversion
 Source: "permissao_total.ps1"; DestDir: "{app}"; Flags: ignoreversion

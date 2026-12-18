@@ -85,3 +85,11 @@ def troca_ferramenta(monkeypatch):
         return chamadas
 
     return trocar
+
+
+@pytest.fixture(autouse=True)
+def estatisticas_temporarias(tmp_path, monkeypatch):
+    """Os testes nunca escrevem nas estatísticas de verdade (estatisticas.json)."""
+    from ferramentas import semana
+
+    monkeypatch.setattr(semana, "ARQ_ESTATISTICAS", tmp_path / "estatisticas.json")

@@ -38,7 +38,7 @@ def _normalizar(texto):
 
 def resposta_de_confirmacao(texto):
     """'sim' -> True, 'não' -> False, qualquer outra coisa -> None (é um pedido novo)."""
-    palavras = [p for p in _normalizar(texto).split() if p != "jarvis"]
+    palavras = [p for p in _normalizar(texto).split() if p not in ("jarvis", "friday")]
     if not palavras or len(palavras) > 6:
         return None
     if any(p in NEGATIVOS for p in palavras):
@@ -144,6 +144,17 @@ def pedido_de_energia(texto):
     return {"acao": "reiniciar" if m.group(1) == "reinici" else "desligar", "minutos": minutos}
 
 
+def pedido_de_protocolo(texto):
+    """'Jarvis, ativa o protocolo noite' -> 'noite' (só se o protocolo existir)."""
+    m = re.search(r"\bprotocolo\s+(.+?)[.!?]*$", _normalizar(texto))
+    if not m or re.search(r"\b(quais|lista|existem|cria|criar|edita|editar)\b", _normalizar(texto)):
+        return None
+    from ferramentas import protocolos
+
+    chave, _ = protocolos.achar(m.group(1))
+    return chave
+
+
 MAX_HISTORICO = 30  # mensagens guardadas; acima disso as mais antigas são esquecidas
 
 
@@ -157,8 +168,10 @@ class Cerebro:
     def _sistema_agora(self):
         """Personalidade + data/hora atual + anotações (montado a cada pedido)."""
         agora = datetime.now()
+        from ferramentas import personalidade, treinos
+
         return (f"{self.sistema}\n\nAgora é {DIAS[agora.weekday()]}, {agora:%d/%m/%Y}, {agora:%H:%M}."
-                f"{memoria.resumo_para_contexto()}")
+                f"{memoria.resumo_para_contexto()}{personalidade.instrucao()}{treinos.instrucao()}")
 
     def aquecer(self):
         """Carrega o modelo na placa de vídeo antes do primeiro pedido."""
@@ -209,6 +222,12 @@ class Cerebro:
                 return resposta
 
         self._encurtar_historico()
+        try:
+            from ferramentas import semana
+
+            semana.registrar("comandos")
+        except Exception:
+            pass
 
         alvo = alvo_de_abrir(texto)
         if alvo:
@@ -222,6 +241,15 @@ class Cerebro:
                 self.historico += [{"role": "user", "content": texto},
                                    {"role": "assistant", "content": saida}]
                 return saida
+
+        protocolo = pedido_de_protocolo(texto)
+        if protocolo:  # "protocolo noite": vai direto para a confirmação, sem depender da IA
+            precisa, descricao = ferramentas.prever("executar_protocolo", {"nome": protocolo})
+            resposta = f"{descricao} Confirma?" if precisa else descricao
+            if precisa:
+                self.pendente = ("executar_protocolo", {"nome": protocolo}, descricao)
+            self.historico += [{"role": "user", "content": texto}, {"role": "assistant", "content": resposta}]
+            return resposta
 
         energia = pedido_de_energia(texto)
         if energia:  # "desliga o computador": vai direto para a confirmação, sem depender da IA

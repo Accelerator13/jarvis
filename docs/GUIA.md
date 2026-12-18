@@ -496,6 +496,69 @@ copiado antes. **Nunca aperta Enter**: quem envia é você, depois de conferir (
   descreve a **voz**, não as palavras. A sua impressão de voz fica em `voz_dono.json`, só no seu PC (fora
   do Git), e nenhum áudio é salvo. `JARVIS_LIMITE_VOZ=0.4` força um limite (0 a 1; maior = mais rígido).
 
+## Protocolos (estilo Tony Stark)
+
+Uma frase, várias ações, com **uma** confirmação que lista tudo antes:
+
+- **"Jarvis, protocolo noite"**: apaga as luzes, fecha o Discord, toca uma playlist calma, volume 25
+  e agenda desligar o PC em 30 minutos.
+- **"Protocolo trabalho"**: abre o VS Code e liga o modo foco de 50 minutos.
+- **"Protocolo saindo de casa"**: desliga a casa e bloqueia o PC.
+- **"Protocolo festa"**: luzes roxas, playlist de festa, volume 70.
+- **"Quais protocolos você tem?"** lista todos.
+
+Edite `protocolos.json` para criar os seus (cada passo é uma ferramenta + argumentos). Por segurança,
+protocolos não podem organizar pastas nem chamar outro protocolo. Numa atualização, os seus são mantidos.
+
+## Modo F.R.I.D.A.Y.
+
+**"Jarvis, troca para a Friday"** e ela assume: voz feminina, título F.R.I.D.A.Y. no HUD e no celular, e
+ela te chama de "chefe". Responde também por "Friday". **"Volta o Jarvis"** desfaz. A escolha fica salva.
+
+## Treinos: entrevista e inglês
+
+- **"Simula uma entrevista de front-end"** (ou de React, JavaScript...): ele faz 5 perguntas, uma por vez,
+  dá nota de 0 a 10 e diz como melhorar cada resposta.
+- **"Vamos treinar inglês"**: ele passa a ouvir e responder em inglês, corrige seus erros de leve e
+  puxa conversa. `JARVIS_VOZ_INGLES` troca a voz em inglês (padrão `en-US-AndrewNeural`).
+- **"Encerra o treino"**: média, pontos fracos e comparação com a última vez (salvo em `treinos.json`).
+- **"Como estou indo nas entrevistas?"** mostra a evolução.
+
+## Planilha financeira
+
+Exporte os lançamentos da sua planilha como CSV (`lancamentos*.csv`, separado por `;`, colunas
+`Data;Descrição;Categoria;Tipo;Valor`) para a pasta Downloads, ou aponte `JARVIS_FINANCAS_PASTA` para outra.
+
+- **"Quanto eu gastei esse mês?"** / **"como estão minhas finanças em novembro?"**: gastos, receitas,
+  saldo, as 3 categorias que mais pesaram, o maior gasto e a comparação com o mês anterior.
+
+## Resumo da semana
+
+Domingo à noite (a partir das 20h) ele manda sozinho, no HUD e no celular, o resumo da semana: horas de
+jogo (Valorant, LoL, CS2...; outros jogos em `JARVIS_JOGOS=processo1,processo2`), sessões de foco,
+quantos comandos você deu, orçamentos, gastos e a agenda da semana que vem. Peça a qualquer hora com
+**"resumo da semana"**. `JARVIS_RESUMO_SEMANA=0` desliga o automático. Os números ficam em
+`estatisticas.json`, só no seu PC.
+
+## Ligar o PC pelo celular (Wake-on-LAN)
+
+**"Jarvis, como eu ligo o PC pelo celular?"** mostra o MAC e o IP da sua placa de rede e o passo a passo:
+
+1. **BIOS**: ative *Wake on LAN* / *Power On By PCI-E* (o nome muda por placa-mãe).
+2. **Windows**: Gerenciador de Dispositivos → sua placa de rede → *Gerenciamento de Energia*: marque
+   *Permitir que este dispositivo ative o computador*; em *Avançado*, ative *Wake on Magic Packet*.
+   Desligar a *Inicialização rápida* (Opções de energia) ajuda muito.
+3. **Celular**: instale um app de Wake-on-LAN (ex.: "Wake On Lan" na Play Store / "Mocha WOL" no iPhone),
+   cadastre o MAC que o Jarvis mostrou e toque para ligar, na mesma rede Wi-Fi.
+
+Funciona com o PC no **cabo de rede**; pelo Wi-Fi quase nenhuma placa acorda. Fora de casa, é preciso
+um roteador que encaminhe o pacote (ou um aparelho sempre ligado na rede, como um Raspberry Pi).
+
+## Site
+
+A página do projeto (pasta `site/`) é publicada pelo GitHub Pages a cada push
+(`.github/workflows/site.yml`): <https://accelerator13.github.io/jarvis/>.
+
 ## Testes automatizados
 
 ```bash
@@ -507,7 +570,7 @@ Rodam sem placa de vídeo, microfone, Ollama ou internet (o que fala com o mundo
 também rodam no GitHub Actions a cada push (`.github/workflows/testes.yml`). Cobrem, entre outros:
 confirmação de ações perigosas, atalhos que não dependem da IA, segurança do servidor do celular,
 currículo que não inventa experiência, vigia do PC, lógica de presença e gestos, e a regra de que
-nenhuma ferramenta apaga arquivos.
+nenhuma ferramenta apaga arquivos, protocolos, finanças, treinos e o resumo da semana.
 
 ## O que ele já faz
 
@@ -576,7 +639,13 @@ jarvis/
     ├── escrita.py     # escrever onde o cursor está
     ├── voz_dono.py    # só obedece a voz do dono (lógica em voz/identidade.py)
     ├── gmail.py       # e-mails não lidos (só leitura)
-    └── holograma.py   # liga o holograma 3D do HUD
+    ├── holograma.py   # liga o holograma 3D do HUD
+    ├── protocolos.py  # protocolos de várias ações (protocolos.json)
+    ├── personalidade.py # Jarvis ou F.R.I.D.A.Y.
+    ├── treinos.py     # simulador de entrevista e treino de inglês
+    ├── financas.py    # lê a planilha financeira (CSV)
+    ├── semana.py      # estatísticas e o resumo de domingo
+    └── ligar_pc.py    # dados para o Wake-on-LAN
 ```
 
 ## Criando uma ferramenta nova

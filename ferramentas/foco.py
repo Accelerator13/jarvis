@@ -61,6 +61,16 @@ def _avisar(texto):
             pass
 
 
+def _registrar_foco(minutos):
+    try:
+        from . import semana
+
+        if minutos > 0:
+            semana.registrar("foco", minutos)
+    except Exception:
+        pass
+
+
 def _cronometro(geracao, minutos):
     avisou_5 = minutos <= 10  # foco curto: não precisa do aviso de 5 minutos
     while _estado["geracao"] == geracao:
@@ -74,6 +84,7 @@ def _cronometro(geracao, minutos):
                 if _estado["geracao"] != geracao:
                     return
                 _estado["fim"] = None
+            _registrar_foco(minutos)
             _avisar(f"Foco concluído: {minutos} minutos. Bom trabalho! Que tal uma pausa de 10 minutos?")
             return
         time.sleep(1)
@@ -143,4 +154,5 @@ def cancelar_foco():
         passou = round((time.time() - _estado["inicio"]) / 60)
         _estado["geracao"] += 1
         _estado["fim"] = None
+    _registrar_foco(passou)
     return f"Modo foco cancelado depois de {passou} minutos. As distrações estão liberadas."

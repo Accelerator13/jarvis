@@ -183,6 +183,11 @@ function tratar(evento) {
       }
       break;
     }
+    case "persona":
+      document.querySelector(".marca h1, header h1").textContent = evento.titulo;
+      document.title = evento.titulo;
+      document.body.dataset.persona = evento.titulo.startsWith("F") ? "friday" : "jarvis";
+      break;
     case "coach":
       adicionar("coach", rotulo("Coach LoL", evento.hora) + `<div class="texto">${escapar(evento.texto)}</div>`);
       break;

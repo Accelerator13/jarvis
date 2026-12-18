@@ -1,0 +1,39 @@
+{
+  "_como_usar": "Diga 'Jarvis, protocolo noite'. Ele lê os passos e pede um 'sim' para tudo. Cada passo é uma ferramenta do Jarvis com os argumentos dela (os nomes estão no docs/GUIA.md).",
+
+  "noite": {
+    "frase": "Protocolo noite ativado. O PC desliga em 30 minutos. Bom descanso, senhor.",
+    "passos": [
+      {"ferramenta": "controlar_casa", "argumentos": {"dispositivo": "luzes", "acao": "desligar"}},
+      {"ferramenta": "fechar_programa", "argumentos": {"nome": "discord"}},
+      {"ferramenta": "tocar_musica", "argumentos": {"busca": "música calma para dormir", "tipo": "playlist"}},
+      {"ferramenta": "ajustar_volume", "argumentos": {"nivel": 25}},
+      {"ferramenta": "desligar_pc", "argumentos": {"acao": "desligar", "minutos": 30}}
+    ]
+  },
+
+  "trabalho": {
+    "frase": "Protocolo trabalho ativado. Foco total pelos próximos 50 minutos.",
+    "passos": [
+      {"ferramenta": "abrir_programa", "argumentos": {"nome": "visual studio code"}},
+      {"ferramenta": "modo_foco", "argumentos": {"minutos": 50}}
+    ]
+  },
+
+  "saindo de casa": {
+    "frase": "Protocolo saindo de casa ativado. Tudo desligado e o PC bloqueado. Até logo, senhor.",
+    "passos": [
+      {"ferramenta": "controlar_casa", "argumentos": {"dispositivo": "tudo", "acao": "desligar"}},
+      {"ferramenta": "bloquear_pc", "argumentos": {}}
+    ]
+  },
+
+  "festa": {
+    "frase": "Protocolo festa ativado. Que comece a festa!",
+    "passos": [
+      {"ferramenta": "controlar_casa", "argumentos": {"dispositivo": "luzes", "cor": "roxo"}},
+      {"ferramenta": "tocar_musica", "argumentos": {"busca": "festa hits", "tipo": "playlist"}},
+      {"ferramenta": "ajustar_volume", "argumentos": {"nivel": 70}}
+    ]
+  }
+}

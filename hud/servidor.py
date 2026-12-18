@@ -338,6 +338,8 @@ class Hud:
 
         # quem acabou de abrir a página recebe o estado atual e a conversa até aqui
         iniciais = [self._estado, *self._historico]
+        if getattr(self, "_persona", None):
+            iniciais.insert(0, self._persona)
         if self._telemetria:
             iniciais.append(self._telemetria)
         for evento in iniciais:
@@ -392,6 +394,10 @@ class Hud:
 
     def aviso(self, texto):
         self.emitir("aviso", texto=texto)
+
+    def persona(self, titulo):
+        self._persona = {"tipo": "persona", "titulo": titulo}
+        self.emitir("persona", titulo=titulo)
 
     def coach(self, texto):
         self.emitir("coach", texto=texto)
