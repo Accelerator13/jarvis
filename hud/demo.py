@@ -15,16 +15,24 @@ CENAS = [
     ("Toca Linkin Park",
      [("tocar_musica", {"busca": "Linkin Park"}, "Tocando Numb, de Linkin Park.")],
      "Tocando Numb, do Linkin Park. Depois sigo com músicas parecidas."),
+    ("Apaga a luz do quarto e deixa a sala azul",
+     [("controlar_casa", {"dispositivo": "luz do quarto", "acao": "desligar"}, "Luz do Quarto: desligado."),
+      ("controlar_casa", {"dispositivo": "sala", "cor": "azul"}, "Luz da Sala: ligado, azul.")],
+     "Pronto. Quarto apagado e a sala em azul."),
+    ("Procura vagas de front-end pra mim",
+     [("buscar_vagas", {"cargo": "desenvolvedor front-end"},
+       "6 vaga(s) via Gupy: 1) Desenvolvedor Front-end Júnior (remoto, 83% compatível); "
+       "2) Estágio em Desenvolvimento Web (presencial em Uberlândia, 80% compatível)...")],
+     "Achei seis vagas. A melhor é de front-end júnior remoto, oitenta e três por cento compatível. "
+     "Quer que eu adapte seu currículo pra ela?"),
     ("Que erro é esse na minha tela?",
      [("ver_tela", {"pergunta": "que erro é esse?"},
        "VS Code: NameError: name 'resultado' is not defined, linha 42 de app.py.")],
      "É um NameError na linha 42 do app.py: a variável resultado foi usada antes de ser criada."),
-    ("Como está o PC?",
-     [("status_pc", {}, "CPU: 6% | RAM: 9.4/31.1 GB | GPU RTX 3060: 4%, 46°C")],
-     "Todos os sistemas estáveis. Processador em seis por cento e a placa de vídeo a quarenta e seis graus."),
-    ("Me avisa às seis e meia de ligar pro João",
-     [("criar_lembrete", {"texto": "ligar pro João", "horario": "18:30"}, "Lembrete criado para hoje às 18:30.")],
-     "Combinado. Às dezoito e trinta eu te lembro de ligar pro João."),
+    ("Quem eu preciso cobrar hoje?",
+     [("clientes_para_cobrar", {}, "2 para cobrar: ORC-002 - Clínica Y, R$ 1.000,50, há 5 dias; "
+                                    "ORC-004 - João, R$ 99,90, validade vencida.")],
+     "Dois clientes: a Clínica Y, parada há cinco dias, e o João, com a validade vencida."),
 ]
 
 
@@ -88,6 +96,21 @@ def rodar(hud):
                 hud.ferramenta(nome, argumentos, resultado)
                 time.sleep(0.5)
             _falar(hud, resposta)
+
+        # gestos pela webcam: ✌ passa a música, sem falar nada
+        hud.estado("aguardando")
+        _esperar(hud, 2.5)
+        hud.aviso("✌ Próxima música (gesto)")
+        hud.ferramenta("controlar_midia", {"acao": "proxima"}, "Mídia: proxima.")
+        _esperar(hud, 1.5)
+
+        # vigia do PC: avisa sozinho quando a placa de vídeo esquenta
+        _falar(hud, f"{NOME_USUARIO}, a placa de vídeo está a 84 graus. Vale conferir a ventilação.")
+
+        # modo presença: reconhece quando você volta ao PC
+        hud.estado("aguardando")
+        _esperar(hud, 2.5)
+        _falar(hud, f"Bem-vindo de volta, {NOME_USUARIO}. Você ficou 42 minutos fora.")
 
         # cena com confirmação (Fase 4): o Jarvis pergunta antes de mexer em arquivos
         hud.estado("aguardando")

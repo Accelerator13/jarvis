@@ -11,6 +11,9 @@ Segurança:
   chave secreta (celular.token). O celular recebe a chave uma vez, pelo QR code do HUD,
   e ela fica guardada num cookie. Endereços de fora da rede local são sempre recusados.
 - /coach e o QR code só respondem ao próprio PC.
+- Fora de casa: pelo Tailscale (rede privada criptografada entre os SEUS aparelhos). Pedidos
+  que chegam pelo "tailscale serve" (HTTPS) passam pelo próprio PC, mas NÃO contam como o PC:
+  também precisam da chave.
 """
 
 import hmac
@@ -32,6 +35,12 @@ from urllib.parse import parse_qs, urlsplit
 PASTA_WEB = (Path(__file__).parent / "web").resolve()
 ARQUIVO_TOKEN = Path(__file__).resolve().parent.parent / "celular.token"
 LOCAIS = {"127.0.0.1", "::1", "::ffff:127.0.0.1"}
+REDE_TAILSCALE = ipaddress.ip_network("100.64.0.0/10")  # endereços que o Tailscale dá aos aparelhos
+CABECALHOS_DE_PROXY = ("X-Forwarded-For", "X-Forwarded-Host", "X-Forwarded-Proto", "Forwarded",
+                       "Tailscale-User-Login")
+mimetypes.add_type("application/manifest+json", ".webmanifest")
+# Arquivos do "app" do celular que o navegador busca sem a chave (não têm nada de secreto)
+PUBLICOS = {"/manifest.webmanifest", "/sw.js", "/icone-192.png", "/icone-512.png", "/apple-touch-icon.png"}
 
 
 def _token():
@@ -43,6 +52,34 @@ def _token():
     valor = secrets.token_urlsafe(24)
     ARQUIVO_TOKEN.write_text(valor, encoding="utf-8")
     return valor
+
+
+def url_tailscale(porta):
+    """Endereço HTTPS do PC no Tailscale (ex.: https://meu-pc.tailnet.ts.net), se o
+    "tailscale serve" estiver apontando para o Jarvis. None se não houver."""
+    import os
+    import shutil
+    import subprocess
+
+    manual = os.getenv("JARVIS_URL_EXTERNA", "").strip().rstrip("/")
+    if manual:
+        return manual
+    programa = shutil.which("tailscale") or (r"C:\Program Files\Tailscale\tailscale.exe"
+                                            if os.name == "nt" else None)
+    if not programa or not os.path.exists(programa):
+        return None
+    extra = {"creationflags": getattr(subprocess, "CREATE_NO_WINDOW", 0)}
+    try:
+        status = json.loads(subprocess.run([programa, "status", "--json"], capture_output=True,
+                                           text=True, timeout=5, **extra).stdout or "{}")
+        nome = (status.get("Self") or {}).get("DNSName", "").rstrip(".")
+        servindo = subprocess.run([programa, "serve", "status", "--json"], capture_output=True,
+                                  text=True, timeout=5, **extra).stdout or ""
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return None
+    if nome and (f"127.0.0.1:{porta}" in servindo or f"localhost:{porta}" in servindo):
+        return f"https://{nome}"
+    return None
 
 
 def ip_da_rede():
@@ -91,8 +128,12 @@ class Hud:
 
             # ---------- quem pode entrar ----------
 
+            def _por_proxy(self):
+                return any(self.headers.get(c) for c in CABECALHOS_DE_PROXY)
+
             def _local(self):
-                return self.client_address[0] in LOCAIS
+                # "tailscale serve" entrega os pedidos pelo próprio PC: esses não contam como locais
+                return self.client_address[0] in LOCAIS and not self._por_proxy()
 
             def _token_do_pedido(self):
                 consulta = parse_qs(urlsplit(self.path).query).get("t", [""])[0]
@@ -101,15 +142,22 @@ class Hud:
                 biscoito = SimpleCookie(self.headers.get("Cookie", ""))
                 return biscoito["jarvis"].value if "jarvis" in biscoito else ""
 
-            def _autorizado(self):
+            def _rede_permitida(self):
+                """Rede de casa, Tailscale ou o "tailscale serve" do próprio PC. Internet: nunca."""
                 if self._local():
                     return True
                 if not hud.celular:
                     return False
                 try:
-                    if not ipaddress.ip_address(self.client_address[0]).is_private:
-                        return False  # só a rede de casa, nunca a internet
+                    ip = ipaddress.ip_address(self.client_address[0])
                 except ValueError:
+                    return False
+                return ip.is_private or ip in REDE_TAILSCALE or self.client_address[0] in LOCAIS
+
+            def _autorizado(self):
+                if self._local():
+                    return True
+                if not self._rede_permitida():
                     return False
                 return hmac.compare_digest(self._token_do_pedido(), hud.token)
 
@@ -141,6 +189,9 @@ class Hud:
                     if not self._local():
                         return self._negar()
                     url = hud.url_celular()
+                    fora = hud.url_celular_fora()
+                    if "fora=1" in self.path and fora:
+                        url = fora
                     if caminho == "/celular/qr.png" and url:
                         import qrcode
 
@@ -154,7 +205,10 @@ class Hud:
                         self.end_headers()
                         self.wfile.write(dados)
                         return
-                    return self._json({"ativo": bool(url), "url": url})
+                    return self._json({"ativo": bool(url), "url": url, "fora": bool(fora)})
+
+                if caminho in PUBLICOS and self._rede_permitida():
+                    return self._arquivo(caminho)  # ícones e manifesto do app: nada de secreto
 
                 if not self._autorizado():
                     return self._negar()
@@ -164,16 +218,28 @@ class Hud:
                     self.send_response(302)
                     # SameSite=Lax: o link aberto pela câmera (vindo de "fora") ainda leva o cookie,
                     # mas outros sites continuam sem conseguir mandar comandos (POST) pro Jarvis.
+                    seguro = "; Secure" if self.headers.get("X-Forwarded-Proto") == "https" else ""
                     self.send_header("Set-Cookie", f"jarvis={hud.token}; Max-Age=31536000; Path=/; "
-                                                   "HttpOnly; SameSite=Lax")
+                                                   f"HttpOnly; SameSite=Lax{seguro}")
                     self.send_header("Location", "/")
                     self.end_headers()
                     return
 
                 if caminho.startswith("/eventos"):
                     return hud._transmitir(self)
+                if caminho == "/push/chave":
+                    try:
+                        from . import push
+
+                        return self._json({"chave": push.chave_publica()})
+                    except Exception:  # biblioteca faltando etc.: sem avisos, mas o HUD segue
+                        self.send_error(503)
+                        return
                 if caminho == "/":
                     caminho = "/index.html"
+                return self._arquivo(caminho)
+
+            def _arquivo(self, caminho):
                 arquivo = (PASTA_WEB / caminho.lstrip("/")).resolve()
                 if PASTA_WEB not in arquivo.parents or not arquivo.is_file():
                     self.send_error(404)
@@ -210,6 +276,17 @@ class Hud:
                     if isinstance(evento, dict) and hud.ao_coach:
                         threading.Thread(target=hud.ao_coach, args=(evento,), daemon=True).start()
                     return
+                if self.path == "/push/inscrever":
+                    from . import push
+
+                    tamanho = min(int(self.headers.get("Content-Length", 0)), 8000)
+                    try:
+                        ok = push.inscrever(json.loads(self.rfile.read(tamanho) or b"{}"))
+                    except ValueError:
+                        ok = False
+                    self.send_response(204 if ok else 400)
+                    self.end_headers()
+                    return
                 if self.path != "/comando":
                     self.send_error(404)
                     return
@@ -241,6 +318,16 @@ class Hud:
         if not ip or not self.porta:
             return None
         return f"http://{ip}:{self.porta}/?t={self.token}"
+
+    def url_celular_fora(self):
+        """Link HTTPS pelo Tailscale (funciona em casa e fora). None se não estiver configurado."""
+        if not self.celular or not self.porta:
+            return None
+        agora = time.monotonic()
+        if getattr(self, "_fora_cache", None) is None or agora - self._fora_cache[0] > 60:
+            self._fora_cache = (agora, url_tailscale(self.porta))
+        base = self._fora_cache[1]
+        return f"{base}/?t={self.token}" if base else None
 
     def _transmitir(self, pedido):
         fila = queue.Queue()

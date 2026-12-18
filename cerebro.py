@@ -38,7 +38,7 @@ def _normalizar(texto):
 
 def resposta_de_confirmacao(texto):
     """'sim' -> True, 'não' -> False, qualquer outra coisa -> None (é um pedido novo)."""
-    palavras = _normalizar(texto).split()
+    palavras = [p for p in _normalizar(texto).split() if p != "jarvis"]
     if not palavras or len(palavras) > 6:
         return None
     if any(p in NEGATIVOS for p in palavras):

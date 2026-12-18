@@ -43,6 +43,15 @@ if ($Desativar -and -not ($Tarefas | Where-Object { Existe $_ })) {
     exit 0
 }
 
+# Já está ligada e apontando para esta pasta (ex.: numa atualização): não pergunta de novo
+if ($Ativar -and -not ($Tarefas | Where-Object { -not (Existe $_) })) {
+    $atual = (Get-ScheduledTask -TaskName "Jarvis").Actions | Select-Object -First 1
+    if ($atual.Arguments -like "*$Pasta\Jarvis.vbs*") {
+        if (-not $Silencioso) { Write-Host "A permissão total já está ligada." -ForegroundColor Green }
+        exit 0
+    }
+}
+
 # Precisa ser administrador para criar/remover as tarefas: pede ao Windows (UAC) uma vez
 if (-not (Admin)) {
     $acao = if ($Ativar) { "-Ativar" } else { "-Desativar" }

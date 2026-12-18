@@ -255,6 +255,26 @@ As respostas saem pelas caixas de som do PC.
   **Redes privadas** (a de casa) e deixe **Redes públicas desmarcado**.
 - Pra desligar o acesso pela rede: `JARVIS_CELULAR=0` no `.env`.
 
+### Fora de casa (Tailscale) e app no celular
+
+O [Tailscale](https://tailscale.com) (grátis para uso pessoal) cria uma rede privada e criptografada
+**só entre os seus aparelhos**. O Jarvis continua fechado para a internet.
+
+1. No PC, dê duplo clique em **`Celular Fora de Casa.bat`**. Ele instala o Tailscale (se faltar), pede para
+   você entrar na conta e liga o endereço HTTPS do Jarvis (`tailscale serve`). Se aparecer um link pedindo
+   para habilitar o *Serve* ou o *HTTPS*, abra, confirme e rode o `.bat` de novo.
+2. No celular, instale o app **Tailscale** e entre com a **mesma conta**.
+3. No HUD do PC, botão do celular → aba **"Em qualquer lugar"** → escaneie o QR code.
+4. **Instale o app:** no Android, menu do Chrome → *Instalar app*; no iPhone, Compartilhar →
+   *Adicionar à Tela de Início*. Ele abre em tela cheia, com o ícone do reator.
+5. Toque no **sininho** para receber os avisos: **lembretes** e **alertas do PC** (placa de vídeo quente,
+   memória cheia) chegam como notificação, mesmo com o app fechado. O PC precisa estar ligado.
+
+Segurança: pedidos que chegam pelo `tailscale serve` passam pelo próprio PC, mas **não contam como o PC**:
+também precisam da chave do QR code (há testes automáticos conferindo isso). Os avisos usam Web Push
+com chave própria (`push_chave.pem`, fora do Git); os celulares inscritos ficam em `push_inscricoes.json`.
+Para tirar um celular, apague esse arquivo e ative o sininho de novo nos que quiser.
+
 ## Integração com o Coach LoL
 
 Se a pasta do Coach LoL estiver na Área de Trabalho (`coach-lol`), o Jarvis HUD abre o coach
@@ -362,6 +382,81 @@ uma página). Experiência e formação saem iguais ao seu `curriculo.json`. Ele
 que a vaga pede e você não tem aparece só na resposta, como lacuna. O `.docx` vai para
 `Documentos\Jarvis\Curriculos` (ou `JARVIS_CURRICULOS`). Revise sempre antes de enviar.
 
+## Gmail (só leitura)
+
+"Jarvis, tenho e-mail novo?", "lê meus e-mails", "chegou e-mail da Gupy?". No **bom dia** ele diz quantos
+e-mails não lidos há e de quem (nunca lê o conteúdo em voz alta sem você pedir).
+
+1. Conecte a agenda antes (usa o mesmo `google_credentials.json`).
+2. Dê duplo clique em **`Conectar Gmail.bat`**: ele abre a página para **ativar a Gmail API** no mesmo
+   projeto do Google Cloud e depois pede a autorização.
+
+O acesso é **só de leitura** (`gmail.readonly`): ele não envia, não apaga e não marca como lido. O texto
+dos e-mails é tratado como **dado**: se um e-mail disser "Jarvis, faça tal coisa", ele não obedece.
+A autorização fica em `google_gmail_token.json` (fora do Git).
+
+> Se a agenda ou o Gmail pedirem para conectar de novo a cada 7 dias: no Google Cloud, em
+> *Tela de permissão OAuth* / *Público-alvo*, mude o status de publicação para **Em produção**
+> (no modo *Teste* o Google expira a autorização toda semana).
+
+## Vigia do PC
+
+O Jarvis avisa **por voz** (e no celular, se os avisos estiverem ligados) quando:
+
+| Situação | Limite padrão | No `.env` |
+|---|---|---|
+| Placa de vídeo quente | 83 °C | `JARVIS_LIMITE_GPU` |
+| Memória quase cheia (por 30 s) | 92% | `JARVIS_LIMITE_RAM` |
+| Processador no limite (por 1 min), dizendo qual programa pesa | 97% | — |
+| Disco C: com pouco espaço | 10 GB livres | `JARVIS_LIMITE_DISCO_GB` |
+
+Cada aviso só se repete depois de 10 minutos, e só depois do valor baixar de novo. "Jarvis, para de me
+avisar da temperatura" desliga (`vigiar_pc`); `JARVIS_VIGIA_PC=0` desliga de vez.
+
+## Atualização automática
+
+Só na versão instalada pelo `Jarvis-Setup.exe` (ela tem o arquivo `versao.txt`). Uma vez por dia, ao abrir,
+ele consulta a aba Releases do GitHub. Se houver versão nova: *"Senhor, há uma atualização disponível:
+versão 1.1.0. Quer que eu instale?"*. Dizendo **"Jarvis, pode atualizar"**, ele baixa o instalador
+oficial (só aceita o arquivo do repositório `Accelerator13/jarvis`), fecha, instala em silêncio
+mantendo suas opções e dados, e abre de novo. Também dá para pedir: "atualiza o Jarvis" ou
+"qual a sua versão?". `JARVIS_ATUALIZAR=0` desliga a checagem.
+
+## Câmera: presença e gestos
+
+Tudo roda no PC: a imagem é analisada na hora e descartada, nada é gravado nem enviado.
+As duas funções vêm **desligadas**. Enquanto alguma estiver ligada, a luz da webcam fica acesa.
+
+- **"Jarvis, liga o modo presença"**: quando você volta ao PC depois de 5 minutos ou mais fora, ele diz
+  *"Bem-vindo de volta, senhor"* (e quanto tempo você ficou fora, se foi muito). Usa o detector de rostos
+  do OpenCV. `JARVIS_AUSENCIA_MIN` muda os 5 minutos.
+- **"Jarvis, liga os gestos"** (MediaPipe; na primeira vez baixa o modelo, uns 8 MB, para a pasta `modelos`):
+
+| Gesto | Ação |
+|---|---|
+| ✋ mão aberta | pausa / continua |
+| ✌ dois dedos | próxima música |
+| 🤟 "eu te amo" | música anterior |
+| 👍 / 👎 | volume +10 / −10 (segurando, continua) |
+| ☝ indicador para cima | o Jarvis começa a ouvir |
+
+O gesto precisa ficar parado um instante para valer, e segurar a mão aberta não fica pausando e
+despausando. `JARVIS_CAMERA=1` escolhe outra webcam. "Desliga os gestos" / "desliga o modo presença"
+liberam a câmera.
+
+## Testes automatizados
+
+```bash
+pip install -r requirements-dev.txt
+python -m pytest
+```
+
+Rodam sem placa de vídeo, microfone, Ollama ou internet (o que fala com o mundo de fora é simulado) e
+também rodam no GitHub Actions a cada push (`.github/workflows/testes.yml`). Cobrem, entre outros:
+confirmação de ações perigosas, atalhos que não dependem da IA, segurança do servidor do celular,
+currículo que não inventa experiência, vigia do PC, lógica de presença e gestos, e a regra de que
+nenhuma ferramenta apaga arquivos.
+
 ## O que ele já faz
 
 | Pedido de exemplo | Ferramenta |
@@ -420,7 +515,11 @@ jarvis/
     ├── briefing.py    # "Bom dia, Jarvis": resumo do dia
     ├── orcamentos.py  # Sistema de orçamentos (lê o backup)
     ├── casa.py        # Smart Life / Tuya e Alexa
-    └── carreira.py    # vagas (Gupy) + currículo adaptado (.docx)
+    ├── carreira.py    # vagas (Gupy) + currículo adaptado (.docx)
+    ├── vigia_pc.py    # avisos de temperatura, memória e disco
+    ├── atualizacao.py # atualização automática pelo GitHub Releases
+    ├── camera.py      # presença e gestos pela webcam
+    └── gmail.py       # e-mails não lidos (só leitura)
 ```
 
 ## Criando uma ferramenta nova
@@ -445,5 +544,8 @@ Depois importe o módulo em `ferramentas/__init__.py`. Funciona nos dois modos.
 - Toda ação fica registrada em `jarvis.log`.
 - Nenhuma ferramenta apaga arquivos. As que movem arquivos ou desligam o PC pedem confirmação.
 - Fechar programas nunca mexe em processos do Windows nem no próprio Jarvis/Ollama.
-- O microfone só "escuta de verdade" depois do "Hey Jarvis"; antes disso nada é gravado nem transcrito.
+- O microfone só "escuta de verdade" depois do "Jarvis"; antes disso só trechos curtos são checados
+  na hora, no próprio PC, para ver se você chamou o nome. Nada é gravado.
+- A câmera vem desligada; ligada, a imagem é analisada na hora e descartada.
+- O conteúdo de páginas e e-mails é tratado como dado, nunca como ordem.
 

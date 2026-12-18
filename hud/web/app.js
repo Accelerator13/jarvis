@@ -229,11 +229,23 @@ $("form-comando").addEventListener("submit", async (e) => {
 /* ---------------- conectar o celular (só no PC) ---------------- */
 const noPC = ["127.0.0.1", "localhost"].includes(location.hostname);
 if (noPC) {
+  const TEXTOS_QR = {
+    casa: "Com o celular <strong>no mesmo Wi-Fi</strong> do PC, abra a câmera e aponte pro código.",
+    fora: "Funciona <strong>em qualquer lugar</strong>, com o app do Tailscale ligado no celular. " +
+          "Depois de abrir, instale na tela inicial para receber os avisos.",
+  };
+  const mostrarQR = (tipo) => {
+    $("qr-celular").src = "/celular/qr.png?" + (tipo === "fora" ? "fora=1&" : "") + Date.now();
+    $("texto-qr").innerHTML = TEXTOS_QR[tipo];
+    document.querySelectorAll("#abas-qr button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.qr === tipo)));
+  };
   fetch("/celular").then((r) => r.json()).then((info) => {
     if (!info.ativo) return;
     $("btn-celular").hidden = false;
+    $("abas-qr").hidden = !info.fora;
+    document.querySelectorAll("#abas-qr button").forEach((b) => b.addEventListener("click", () => mostrarQR(b.dataset.qr)));
     $("btn-celular").addEventListener("click", () => {
-      $("qr-celular").src = "/celular/qr.png?" + Date.now();
+      mostrarQR(info.fora ? "fora" : "casa");
       $("modal-celular").hidden = false;
     });
   }).catch(() => {});
@@ -242,6 +254,47 @@ if (noPC) {
 } else {
   $("btn-falar").title = "Fazer o Jarvis ouvir pelo microfone do PC";
   $("comando").placeholder = "Digite ou dite";
+  prepararApp();
+}
+
+/* ---------------- app no celular: instalar e receber avisos ---------------- */
+function base64ParaBytes(texto) {
+  const b64 = (texto + "=".repeat((4 - (texto.length % 4)) % 4)).replace(/-/g, "+").replace(/_/g, "/");
+  return Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+}
+
+async function ativarAvisos() {
+  const instalado = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+  const iPhone = /iPhone|iPad/.test(navigator.userAgent);
+  if (iPhone && !instalado) {
+    adicionar("aviso", "No iPhone, primeiro toque em Compartilhar → “Adicionar à Tela de Início” e abra o Jarvis por lá.");
+    return;
+  }
+  try {
+    if ((await Notification.requestPermission()) !== "granted") {
+      adicionar("aviso", "Sem permissão de notificação: libere nas configurações do navegador.");
+      return;
+    }
+    const registro = await navigator.serviceWorker.ready;
+    const { chave } = await (await fetch("/push/chave")).json();
+    const inscricao = await registro.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: base64ParaBytes(chave) });
+    const r = await fetch("/push/inscrever", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(inscricao) });
+    if (!r.ok) throw new Error("o PC recusou");
+    $("btn-avisos").classList.add("ativo");
+    adicionar("aviso", "Avisos ligados: lembretes e alertas do PC chegam neste celular, mesmo com o app fechado.");
+  } catch (erro) {
+    adicionar("aviso", "Não consegui ligar os avisos: " + erro.message);
+  }
+}
+
+function prepararApp() {
+  // App instalável e notificações só existem em conexão segura (o endereço HTTPS do Tailscale)
+  if (!window.isSecureContext || !("serviceWorker" in navigator)) return;
+  navigator.serviceWorker.register("/sw.js").catch(() => {});
+  if (!("PushManager" in window) && !/iPhone|iPad/.test(navigator.userAgent)) return;
+  $("btn-avisos").hidden = false;
+  if ("Notification" in window && Notification.permission === "granted") $("btn-avisos").classList.add("ativo");
+  $("btn-avisos").addEventListener("click", ativarAvisos);
 }
 
 $("btn-falar").addEventListener("click", () => {

@@ -46,3 +46,10 @@ tinytuya
 
 # Carreira (currículo em .docx)
 python-docx
+
+# Câmera: presença (OpenCV) e gestos com a mão (MediaPipe)
+opencv-python
+mediapipe
+
+# Avisos no celular (Web Push)
+pywebpush

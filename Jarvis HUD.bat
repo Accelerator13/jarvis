@@ -1,7 +1,7 @@
 @echo off
 cd /d "%~dp0"
 call .venv\Scripts\activate
-python -c "import sounddevice, faster_whisper, openwakeword, edge_tts, webview, PIL, ddgs, trafilatura, pystray, keyboard, ytmusicapi, qrcode, googleapiclient, google_auth_oauthlib, tinytuya, docx" 2>nul || (
+python -c "import sounddevice, faster_whisper, openwakeword, edge_tts, webview, PIL, ddgs, trafilatura, pystray, keyboard, ytmusicapi, qrcode, googleapiclient, google_auth_oauthlib, tinytuya, docx, cv2, mediapipe, pywebpush" 2>nul || (
   echo Instalando o que falta, so na primeira vez. Pode demorar alguns minutos...
   pip install -r requirements.txt
 )

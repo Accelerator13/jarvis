@@ -53,7 +53,7 @@ Name: "admin"; Description: "{cm:TarefaAdmin}"; Flags: unchecked
 
 [Files]
 Source: "..\*"; DestDir: "{app}"; \
-  Excludes: "\.git,\.github,\instalador,\.venv,__pycache__,*.pyc,*.log,\.env,\env,\docs\*.mp4,\docs\*.gif,\memoria.json,\lembretes.json,\estado.json,\celular.token,\google_*.json,\devices.json,\snapshot.json,\tinytuya.json,\tuya-raw.json,\ultima_organizacao.json,\curriculo.json,\vagas.json,\rotinas.json"; \
+  Excludes: "\.git,\.github,\instalador,\.venv,\tests,\.pytest_cache,\pytest.ini,\requirements-dev.txt,__pycache__,*.pyc,*.log,\.env,\env,\docs\*.mp4,\docs\*.gif,\memoria.json,\lembretes.json,\estado.json,\celular.token,\google_*.json,\devices.json,\snapshot.json,\tinytuya.json,\tuya-raw.json,\ultima_organizacao.json,\versao.txt,\modelos,\push_chave.pem,\push_inscricoes.json,\curriculo.json,\vagas.json,\rotinas.json"; \
   Flags: recursesubdirs ignoreversion createallsubdirs
 ; As rotinas são editadas pelo usuário: numa atualização, mantém as dele
 Source: "..\rotinas.json"; DestDir: "{app}"; Flags: onlyifdoesntexist
@@ -72,6 +72,8 @@ Name: "{userdesktop}\J.A.R.V.I.S."; Filename: "{sys}\wscript.exe"; Parameters: "
 Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\configurar.ps1"""; WorkingDir: "{app}"; StatusMsg: "{cm:Configurando}"; Flags: waituntilterminated
 Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\permissao_total.ps1"" -Ativar -Silencioso"; WorkingDir: "{app}"; StatusMsg: "{cm:PermissaoTotal}"; Tasks: admin; Flags: runhidden waituntilterminated
 Filename: "{sys}\wscript.exe"; Parameters: """{app}\Jarvis.vbs"""; WorkingDir: "{app}"; Description: "{cm:AbrirAgora}"; Flags: postinstall nowait skipifsilent
+; Atualização automática (instalador rodando em modo silencioso): reabre o Jarvis sozinho
+Filename: "{sys}\wscript.exe"; Parameters: """{app}\Jarvis.vbs"""; WorkingDir: "{app}"; Flags: nowait; Check: WizardSilent
 
 [UninstallRun]
 ; Remove as tarefas de administrador, se existirem (o Windows pede confirmação)
@@ -99,6 +101,10 @@ procedure CurStepChanged(CurStep: TSetupStep);
 var
   Script: String;
 begin
+  { A versão instalada: o Jarvis usa para saber se existe atualização no GitHub }
+  if CurStep = ssPostInstall then
+    SaveStringToFile(ExpandConstant('{app}\versao.txt'), '{#Versao}', False);
+
   { Mesmo formato que o menu da bandeja usa, então "Iniciar com o Windows" continua
     podendo ser ligado e desligado por lá. Passa pelo Jarvis.vbs, que respeita a
     permissão total (abre como administrador, se ela estiver ligada). }

@@ -1,0 +1,8 @@
+# Para rodar os testes (sem placa de vídeo, microfone ou Ollama): pip install -r requirements-dev.txt
+pytest
+ollama
+requests
+python-dotenv
+psutil
+python-docx
+pywebpush

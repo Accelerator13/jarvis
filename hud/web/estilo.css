@@ -92,6 +92,12 @@ body.desconectado .pilula i { background: var(--vermelho); box-shadow: 0 0 10px 
 .btn-celular[hidden] { display: none; }
 .btn-celular svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; }
 .btn-celular:hover { background: var(--ciano-fraco); }
+.btn-celular.ativo { color: var(--fundo); background: var(--ciano); box-shadow: 0 0 14px rgba(79, 216, 255, 0.5); }
+
+.abas-qr { display: flex; gap: 6px; justify-content: center; margin-bottom: 12px; }
+.abas-qr[hidden] { display: none; }
+.modal-caixa .abas-qr button { margin: 0; padding: 8px 10px; font-size: 11px; letter-spacing: 0.1em; background: transparent; color: var(--texto-suave); }
+.modal-caixa .abas-qr button[aria-pressed="true"] { background: var(--ciano-fraco); color: var(--ciano-forte); }
 
 .modal { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; background: rgba(1, 4, 8, 0.78); backdrop-filter: blur(4px); }
 .modal[hidden] { display: none; }
@@ -284,6 +290,7 @@ body[data-estado="ouvindo"] .btn-falar { background: var(--ciano-fraco); box-sha
   .marca h1 { font-size: 22px; letter-spacing: 0.2em; }
   .relogio strong { font-size: 24px; }
   .relogio span { display: none; }
+  .btn-celular { right: 110px; top: 16px; }
   .pilula { grid-column: 1 / -1; grid-row: 2; justify-self: start; }
   .layout { grid-template-columns: 1fr; padding: 8px 16px; }
   .centro { height: 60vh; order: -1; }

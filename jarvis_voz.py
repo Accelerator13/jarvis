@@ -17,6 +17,7 @@ import sys
 import time
 import unicodedata
 
+import ferramentas
 from config import (ATIVACAO_PT, ATALHO, BOM_DIA, EFEITO_IA, JANELA_CONTINUACAO, LIMIAR_ATIVACAO, MICROFONE, NOME_USUARIO,
                     TOM_FALA, VELOCIDADE_FALA, VOZ, WHISPER_MODELO)
 
@@ -166,6 +167,11 @@ def main(hud=None):
 
     # Lembretes agora também são falados
     lembretes.ao_disparar.append(lambda texto: dizer(f"{NOME_USUARIO}, lembrete: {texto}"))
+
+    # Avisos no celular (app instalado pelo Tailscale): lembretes e alertas do PC
+    from hud import push
+
+    lembretes.ao_disparar.append(lambda texto: push.enviar_em_segundo_plano("Lembrete", texto))
     lembretes.iniciar_vigia()  # também avisa lembretes que venceram com o Jarvis fechado
 
     # Avisos de dragão e Barão durante partidas de LoL
@@ -173,6 +179,21 @@ def main(hud=None):
 
     lol.ao_alertar.append(lambda texto: dizer(texto))
     lol.iniciar_vigia()
+
+    # Vigia do PC: avisa se a placa de vídeo esquentar, a memória encher etc.
+    from ferramentas import vigia_pc
+
+    vigia_pc.ao_alertar.append(lambda texto: dizer(texto))
+    vigia_pc.ao_alertar.append(lambda texto: push.enviar_em_segundo_plano("Aviso do PC", texto))
+    vigia_pc.iniciar_vigia()
+
+    # Câmera (opcional, vem desligada): "bem-vindo de volta" e gestos com a mão
+    from ferramentas import camera
+
+    camera.ao_chegar.append(lambda texto: dizer(texto))
+    camera.ao_pedir_escuta.append(ouvido.forcar_ativacao)
+    camera.ao_gesto.append(lambda gesto, descricao: getattr(hud, "aviso", lambda t: None)(descricao))
+    camera.iniciar()
 
     # Coach LoL: só no modo HUD (o coach manda os avisos pro servidor do HUD)
     from ferramentas import coach
@@ -238,6 +259,25 @@ def main(hud=None):
             dizer(f"Bom dia, {NOME_USUARIO}. Sistemas online.")
     else:
         dizer(f"Sistemas online. Às suas ordens, {NOME_USUARIO}.")
+
+    def avisar_atualizacao():
+        """Uma vez por dia: se houver versão nova do instalador, pergunta se pode instalar."""
+        import time as _time
+
+        from ferramentas import atualizacao
+
+        _time.sleep(20)  # deixa o Jarvis terminar de abrir
+        nova = atualizacao.checar_no_inicio()
+        if nova and not jarvis.pendente:
+            precisa, descricao = ferramentas.prever("atualizar_jarvis", {})
+            if precisa:
+                jarvis.pendente = ("atualizar_jarvis", {}, descricao)
+                dizer(f"{NOME_USUARIO}, há uma atualização disponível: versão {nova['versao']}. "
+                      "Quer que eu instale? Diga: Jarvis, pode atualizar.")
+
+    import threading as _threading
+
+    _threading.Thread(target=avisar_atualizacao, daemon=True).start()
 
     try:
         while True:

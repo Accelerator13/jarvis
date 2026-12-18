@@ -25,3 +25,10 @@ tuya-raw.json
 # carreira (dados pessoais)
 curriculo.json
 vagas.json
+
+# testes
+.pytest_cache/
+versao.txt
+modelos/
+push_chave.pem
+push_inscricoes.json

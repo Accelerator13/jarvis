@@ -81,6 +81,14 @@ def resumo_do_dia():
     if lembretes_hoje:
         partes.append("Lembretes de hoje: " + "; ".join(lembretes_hoje))
     try:
+        from . import gmail
+
+        emails = gmail.resumo_para_briefing()
+        if emails:
+            partes.append(f"E-mail: {emails}")
+    except Exception:
+        pass
+    try:
         from . import orcamentos
 
         cobrar = orcamentos.resumo_para_briefing()

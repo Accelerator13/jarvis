@@ -4,6 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>J.A.R.V.I.S.</title>
+  <meta name="theme-color" content="#02060b">
+  <link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials">
+  <link rel="icon" href="/icone-192.png">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Jarvis">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
@@ -19,6 +26,9 @@
       <span>Assistente pessoal · IA local</span>
     </div>
     <div class="pilula" id="pilula"><i></i><span id="pilula-texto">Inicializando</span></div>
+    <button type="button" id="btn-avisos" class="btn-celular" hidden title="Receber avisos neste celular" aria-label="Receber avisos neste celular">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg>
+    </button>
     <button type="button" id="btn-celular" class="btn-celular" hidden title="Conectar o celular" aria-label="Conectar o celular">
       <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M11 18.5h2"/></svg>
     </button>
@@ -90,7 +100,7 @@
     </button>
     <form id="form-comando" autocomplete="off">
       <span class="prompt">&gt;</span>
-      <input id="comando" type="text" placeholder="Digite um comando ou diga &quot;Hey Jarvis&quot;" maxlength="500">
+      <input id="comando" type="text" placeholder="Digite um comando ou diga &quot;Jarvis&quot;" maxlength="500">
       <button type="submit">Enviar</button>
     </form>
     <span class="dica">Ctrl+Alt+J · falar<br>F11 · tela cheia</span>
@@ -99,7 +109,11 @@
   <div class="modal" id="modal-celular" hidden role="dialog" aria-modal="true" aria-labelledby="titulo-celular">
     <div class="modal-caixa">
       <h2 id="titulo-celular">Conectar o celular</h2>
-      <p>Com o celular <strong>no mesmo Wi-Fi</strong> do PC, abra a câmera e aponte pro código.</p>
+      <div class="abas-qr" id="abas-qr" hidden>
+        <button type="button" data-qr="fora" aria-pressed="true">Em qualquer lugar</button>
+        <button type="button" data-qr="casa" aria-pressed="false">Só em casa</button>
+      </div>
+      <p id="texto-qr">Com o celular <strong>no mesmo Wi-Fi</strong> do PC, abra a câmera e aponte pro código.</p>
       <img id="qr-celular" alt="QR code com o link do Jarvis para o celular" width="240" height="240">
       <p class="modal-aviso">Esse código tem a chave de acesso ao seu Jarvis: não mande foto dele pra ninguém.
         Depois de conectar, o celular fica lembrado.</p>

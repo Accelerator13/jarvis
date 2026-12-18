@@ -1,0 +1,103 @@
+"""Segurança do servidor do HUD: quem entra, quem não entra."""
+
+import json
+import urllib.error
+import urllib.request
+
+import pytest
+
+from hud import push, servidor
+
+
+@pytest.fixture
+def hud(tmp_path, monkeypatch):
+    monkeypatch.setattr(servidor, "ARQUIVO_TOKEN", tmp_path / "celular.token")
+    monkeypatch.setattr(push, "ARQ_CHAVE", tmp_path / "push.pem")
+    monkeypatch.setattr(push, "ARQ_INSCRICOES", tmp_path / "push.json")
+    monkeypatch.setattr(servidor, "url_tailscale", lambda porta: None)
+    h = servidor.Hud(porta=0, celular=True)
+    h.iniciar()
+    yield h
+    h._servidor.shutdown()
+
+
+def pedir(hud, caminho, cabecalhos=None, dados=None):
+    pedido = urllib.request.Request(f"http://127.0.0.1:{hud.porta}{caminho}", headers=cabecalhos or {},
+                                    data=json.dumps(dados).encode() if dados is not None else None)
+    try:
+        with urllib.request.urlopen(pedido, timeout=5) as r:
+            return r.status, r.read()
+    except urllib.error.HTTPError as erro:
+        return erro.code, erro.read()
+
+
+PROXY = {"X-Forwarded-For": "100.101.102.103", "X-Forwarded-Proto": "https",
+         "Tailscale-User-Login": "alguem@exemplo.com"}
+
+
+def test_o_proprio_pc_entra_direto(hud):
+    assert pedir(hud, "/")[0] == 200
+
+
+def test_qr_code_so_no_pc(hud):
+    assert pedir(hud, "/celular")[0] == 200
+    assert pedir(hud, "/celular", PROXY)[0] == 403
+
+
+def test_pedido_pelo_tailscale_serve_precisa_da_chave(hud):
+    """O 'tailscale serve' entrega pelo 127.0.0.1, mas isso não pode valer como 'o próprio PC'."""
+    assert pedir(hud, "/", PROXY)[0] == 403
+    assert pedir(hud, "/", {**PROXY, "Cookie": "jarvis=chave-errada"})[0] == 403
+    assert pedir(hud, "/", {**PROXY, "Cookie": f"jarvis={hud.token}"})[0] == 200
+
+
+def test_comando_pelo_proxy_sem_chave_e_recusado(hud):
+    assert pedir(hud, "/comando", PROXY, {"texto": "desliga o pc"})[0] == 403
+    assert hud.comando_digitado() is None
+
+
+def test_coach_so_do_proprio_pc(hud):
+    assert pedir(hud, "/coach", {**PROXY, "Cookie": f"jarvis={hud.token}"}, {"tipo": "fala"})[0] == 403
+
+
+def test_cookie_seguro_no_https(hud):
+    pedido = urllib.request.Request(f"http://127.0.0.1:{hud.porta}/?t={hud.token}", headers=PROXY)
+
+    class SemRedirecionar(urllib.request.HTTPRedirectHandler):
+        def redirect_request(self, *args):
+            return None
+
+    try:
+        urllib.request.build_opener(SemRedirecionar).open(pedido, timeout=5)
+    except urllib.error.HTTPError as resposta:
+        assert resposta.code == 302
+        biscoito = resposta.headers["Set-Cookie"]
+        assert "HttpOnly" in biscoito and "SameSite=Lax" in biscoito and "Secure" in biscoito
+
+
+def test_avisos_no_celular(hud):
+    com_chave = {**PROXY, "Cookie": f"jarvis={hud.token}"}
+    status, corpo = pedir(hud, "/push/chave", com_chave)
+    assert status == 200 and len(json.loads(corpo)["chave"]) > 80
+    assert pedir(hud, "/push/chave", PROXY)[0] == 403
+    inscricao = {"endpoint": "https://fcm.googleapis.com/fcm/send/x", "keys": {"p256dh": "a" * 87, "auth": "b" * 22}}
+    assert pedir(hud, "/push/inscrever", com_chave, inscricao)[0] == 204
+    assert pedir(hud, "/push/inscrever", com_chave, {"endpoint": "http://site-estranho"})[0] == 400
+    assert push.tem_aparelhos()
+
+
+def test_manifesto_do_app(hud):
+    status, corpo = pedir(hud, "/manifest.webmanifest")
+    assert status == 200 and json.loads(corpo)["display"] == "standalone"
+
+
+def test_icones_do_app_sao_publicos_mas_o_hud_nao(hud):
+    assert pedir(hud, "/icone-192.png", PROXY)[0] == 200
+    assert pedir(hud, "/sw.js", PROXY)[0] == 200
+    assert pedir(hud, "/index.html", PROXY)[0] == 403
+    assert pedir(hud, "/app.js", PROXY)[0] == 403
+
+
+def test_nao_sai_da_pasta_do_hud(hud):
+    assert pedir(hud, "/../celular.token")[0] == 404
+    assert pedir(hud, "/%2e%2e/celular.token")[0] == 404

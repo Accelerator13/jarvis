@@ -1,11 +1,15 @@
 <div align="center">
 
+🇧🇷 Português · [🇺🇸 English](README.en.md)
+
 # J.A.R.V.I.S.
 
 **Assistente pessoal por voz para Windows, inspirado no Jarvis do Homem de Ferro, com IA rodando 100% local.**
 
 Você diz *"Jarvis, que horas são?"* e ele entende, decide o que fazer, executa no PC e responde falando.
 
+[![Testes](https://github.com/Accelerator13/jarvis/actions/workflows/testes.yml/badge.svg)](https://github.com/Accelerator13/jarvis/actions/workflows/testes.yml)
+[![Baixar](https://img.shields.io/github/v/release/Accelerator13/jarvis?label=baixar&logo=windows&color=7b5cf0)](https://github.com/Accelerator13/jarvis/releases/latest)
 ![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
 ![Ollama](https://img.shields.io/badge/IA_local-Ollama-000000?logo=ollama&logoColor=white)
 ![Whisper](https://img.shields.io/badge/Voz-Whisper_na_GPU-76B900?logo=nvidia&logoColor=white)
@@ -23,12 +27,13 @@ Você diz *"Jarvis, que horas são?"* e ele entende, decide o que fazer, executa
 ## Destaques
 
 - 🧠 **IA 100% local e gratuita**: Qwen3 8B via Ollama, rodando numa RTX 3060. Sem chave de API, sem mensalidade, funciona offline.
-- 🎙 **Conversa por voz em português**: palavra de ativação "Hey Jarvis", reconhecimento com Whisper na GPU e resposta falada com voz neural e efeito de "voz de IA".
-- 🛠 **54 ferramentas por tool calling**: o modelo decide sozinho qual chamar e encadeia várias num pedido só ("abre o Discord e põe o volume em 40").
+- 🎙 **Conversa por voz em português**: é só dizer "Jarvis, ..." (ou "Hey Jarvis"), reconhecimento com Whisper na GPU e resposta falada com voz neural e efeito de "voz de IA".
+- 🛠 **60 ferramentas por tool calling**: o modelo decide sozinho qual chamar e encadeia várias num pedido só ("abre o Discord e põe o volume em 40").
 - 👁 **Enxerga a tela**: "que erro é esse no VS Code?" tira um print e analisa com um modelo de visão local (Qwen3-VL). O print não sai do PC.
 - 🌐 **Pesquisa na internet**: busca, lê as páginas e responde com informação atual.
 - 🖥 **HUD estilo Homem de Ferro**: reator animado em Canvas que reage à voz, telemetria ao vivo de CPU, GPU e RAM, e registro da conversa.
 - 🔒 **Segurança de verdade**: ações que mexem em arquivos ou no PC pedem confirmação, e a IA não consegue confirmar sozinha. Nenhuma ferramenta apaga arquivos.
+- ✅ **Testado**: 122 testes automatizados rodam no GitHub Actions a cada push, e o instalador `.exe` é gerado e publicado pelo próprio GitHub Actions.
 
 ## O que ele faz
 
@@ -48,9 +53,12 @@ Você diz *"Jarvis, que horas são?"* e ele entende, decide o que fazer, executa
 | **Casa inteligente** | "apaga a luz do quarto", "deixa a sala azul", "pede pra Alexa ligar o ventilador" (Smart Life/Tuya direto pela rede, e a Alexa por voz) |
 | **Vendas** | "quanto vendi este mês?", "quem eu preciso cobrar?", "tem SSD de 1 tera em estoque?", lendo o meu [Sistema de Orçamentos](https://github.com/Accelerator13/Orcamento) |
 | **Carreira** | "procura vagas de front-end pra mim" (remotas ou na minha cidade, com % de compatibilidade) e "adapta meu currículo pra vaga 2" (gera um .docx sem inventar nada) |
+| **Câmera** *(opcional)* | "bem-vindo de volta, senhor" quando você volta ao PC, e gestos com a mão: ✋ pausa, ✌ próxima, 👍 volume, ☝ "Jarvis, ouve" |
+| **Vigia do PC** | avisa sozinho se a placa de vídeo passar de 83 °C, a memória encher ou o disco ficar cheio |
+| **E-mail** | "tenho e-mail novo?": lê os não lidos do Gmail (só leitura), e o bom dia diz quantos e de quem |
 | **Rotinas** | "modo jogo", "modo cinema", "boa noite": várias ações com um comando, definidas num JSON |
 
-Também tem ícone na bandeja, **início com o Windows**, a tecla **Ctrl+Alt+J** pra falar sem dizer "Hey Jarvis" e **controle pelo celular** (escaneando um QR code, com chave de acesso).
+Também tem ícone na bandeja, **início com o Windows**, a tecla **Ctrl+Alt+J** pra falar sem dizer o nome, **atualização automática** pelo GitHub e **app no celular**: em casa pelo Wi-Fi ou de qualquer lugar pelo Tailscale, instalável na tela inicial e com **notificações** de lembretes e alertas do PC.
 
 ## Como funciona
 
@@ -59,7 +67,7 @@ flowchart LR
     A["🎙 Microfone"] --> B["openWakeWord<br/>'Hey Jarvis'"]
     B --> C["Whisper large-v3-turbo<br/>(GPU)"]
     C --> D["Cérebro<br/>Qwen3 8B via Ollama"]
-    D -- "tool calling" --> E["54 ferramentas<br/>(Python)"]
+    D -- "tool calling" --> E["60 ferramentas<br/>(Python)"]
     E -- "resultado" --> D
     D --> F["Edge TTS<br/>+ efeito de voz"]
     F --> G["🔊 Resposta falada"]
@@ -68,8 +76,16 @@ flowchart LR
 
 1. O **openWakeWord** fica ouvindo só a palavra de ativação, com custo quase zero de CPU.
 2. Depois do bipe, o Jarvis grava até você parar de falar e o **Whisper** transcreve na placa de vídeo.
-3. O **Qwen3** recebe o texto e as 54 ferramentas, descritas em JSON Schema. Ele decide quais chamar, recebe os resultados e monta a resposta.
+3. O **Qwen3** recebe o texto e as 60 ferramentas, descritas em JSON Schema. Ele decide quais chamar, recebe os resultados e monta a resposta.
 4. A resposta vira voz com o **Edge TTS**, e o HUD recebe tudo em tempo real por **Server-Sent Events**.
+
+### O que o uso de verdade ensinou
+
+Um modelo local pequeno erra de jeitos que nenhum teste de unidade pegaria. Alguns que apareceram no dia a dia, e como resolvi:
+
+- Às vezes ele respondia "não consigo abrir" **sem nem tentar**. → Pedidos simples de "abre o X" agora vão **direto para a ferramenta**, sem passar pela IA, quando o programa existe no PC.
+- Confundiu "desligar o computador" com "desligar a luz" (casa inteligente). → Desligar o PC agora é reconhecido direto e sempre cai na confirmação.
+- Às vezes **escrevia a chamada da ferramenta como texto** em vez de chamar. → O cérebro reconhece esse formato e executa mesmo assim.
 
 ### Confirmação de ações perigosas
 
@@ -90,6 +106,9 @@ Ferramentas que movem arquivos ou desligam o PC são marcadas como `perigosa=Tru
 | Texto → voz | Edge TTS (`pt-BR-AntonioNeural`) + efeito com NumPy/SciPy |
 | HUD | HTML, CSS (conic-gradient, clip-path) e JavaScript (Canvas 2D, EventSource) em janela pywebview |
 | Servidor do HUD | `http.server` da biblioteca padrão + Server-Sent Events |
+| Câmera | OpenCV (rostos) + MediaPipe (gestos), tudo local |
+| App no celular | PWA (manifest + service worker) + Web Push (VAPID), pelo HTTPS do Tailscale |
+| Entrega | pytest + GitHub Actions, instalador Inno Setup gerado pelo GitHub Actions, atualização automática pelos Releases |
 | Integrações | psutil, nvidia-smi, pycaw, pyautogui, ytmusicapi, DuckDuckGo (ddgs), trafilatura, API local do LoL, tinytuya (Tuya/Smart Life) |
 
 ## Instalação rápida
@@ -122,6 +141,17 @@ Configurações (voz, sensibilidade, cidade, atalho) ficam no `.env`. Veja o `.e
 
 📖 **[Guia completo](docs/GUIA.md)**: todas as ferramentas, configurações, estrutura do código e como criar uma ferramenta nova.
 
+## Testes
+
+```bash
+pip install -r requirements-dev.txt
+python -m pytest
+```
+
+Os testes rodam sem placa de vídeo, microfone, Ollama ou internet: a IA e tudo o que fala com o mundo de fora é
+simulado. Eles conferem, por exemplo, que **desligar o PC só acontece depois do "sim"**, que a IA não consegue
+confirmar sozinha, que o currículo adaptado **não inventa experiência** e que **nenhuma ferramenta apaga arquivos**.
+
 ## Estrutura
 
 ```
@@ -132,7 +162,9 @@ jarvis/
 ├── cerebro.py        # loop de tool calling + confirmação de ações
 ├── voz/              # microfone, palavra de ativação, Whisper e TTS
 ├── hud/              # servidor SSE, telemetria, bandeja e a interface web
-└── ferramentas/      # as 54 ferramentas, uma área por arquivo
+├── ferramentas/      # as 60 ferramentas, uma área por arquivo
+├── tests/            # testes automatizados (pytest)
+└── instalador/       # instalador .exe (Inno Setup) e configuração automática
 ```
 
 Criar uma ferramenta nova é só decorar uma função:
