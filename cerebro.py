@@ -214,8 +214,11 @@ class Cerebro:
         if alvo:
             from ferramentas import programas
 
+            mesmo_assim = alvo.endswith(" mesmo assim")
+            alvo = alvo.removesuffix(" mesmo assim")
             if programas.encontrar_certeiro(alvo):
-                saida = self._executar("abrir_programa", {"nome": alvo})
+                argumentos = {"nome": alvo, "mesmo_assim": True} if mesmo_assim else {"nome": alvo}
+                saida = self._executar("abrir_programa", argumentos)
                 self.historico += [{"role": "user", "content": texto},
                                    {"role": "assistant", "content": saida}]
                 return saida

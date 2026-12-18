@@ -32,3 +32,5 @@ versao.txt
 modelos/
 push_chave.pem
 push_inscricoes.json
+gestos.json
+voz_dono.json

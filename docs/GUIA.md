@@ -430,19 +430,71 @@ As duas funções vêm **desligadas**. Enquanto alguma estiver ligada, a luz da 
 - **"Jarvis, liga o modo presença"**: quando você volta ao PC depois de 5 minutos ou mais fora, ele diz
   *"Bem-vindo de volta, senhor"* (e quanto tempo você ficou fora, se foi muito). Usa o detector de rostos
   do OpenCV. `JARVIS_AUSENCIA_MIN` muda os 5 minutos.
-- **"Jarvis, liga os gestos"** (MediaPipe; na primeira vez baixa o modelo, uns 8 MB, para a pasta `modelos`):
+- **"Jarvis, liga os gestos"** (MediaPipe; na primeira vez baixa o modelo, uns 8 MB, para a pasta `modelos`).
+  São **14 gestos**. **"Jarvis, me mostra os gestos"** abre um guia ilustrado no navegador
+  (salvo em `Documentos\Jarvis\Guia de gestos do Jarvis.html`), com o que cada um faz agora:
 
-| Gesto | Ação |
-|---|---|
-| ✋ mão aberta | pausa / continua |
-| ✌ dois dedos | próxima música |
-| 🤟 "eu te amo" | música anterior |
-| 👍 / 👎 | volume +10 / −10 (segurando, continua) |
-| ☝ indicador para cima | o Jarvis começa a ouvir |
+| Gesto | Ação padrão | Como reconhece |
+|---|---|---|
+| ✋ mão aberta (parada) | pausa / continua | MediaPipe |
+| ✌️ V | próxima música | MediaPipe |
+| 🤟 eu te amo | música anterior | MediaPipe |
+| 👍 / 👎 | volume +10 / −10 (segurando, continua) | MediaPipe |
+| ☝️ indicador para cima | o Jarvis começa a ouvir | MediaPipe |
+| ✊ mão fechada (1 s) | liga / desliga o som | MediaPipe |
+| 👌 OK | fala a hora | posição dos dedos |
+| 🤘 rock | toca uma playlist de rock | posição dos dedos |
+| 🤙 hang loose | mostra a área de trabalho | posição dos dedos |
+| 3️⃣ três dedos (0,5 s) | tira print da tela | posição dos dedos |
+| 4️⃣ quatro dedos (0,5 s) | fala como está o PC | posição dos dedos |
+| 👉 / 👈 passar a mão | próxima / anterior | movimento |
 
-O gesto precisa ficar parado um instante para valer, e segurar a mão aberta não fica pausando e
-despausando. `JARVIS_CAMERA=1` escolhe outra webcam. "Desliga os gestos" / "desliga o modo presença"
-liberam a câmera.
+**Trocar o que um gesto faz, por voz:** "quando eu fizer rock, abre o Spotify", "três dedos agora roda o
+modo jogo", "desliga o gesto de mão fechada", "volta os gestos pro padrão". Vale qualquer ferramenta do
+Jarvis, **menos as perigosas** (desligar o PC, organizar pastas...): um gesto sem querer não pode causar
+estrago. As escolhas ficam em `gestos.json` (fora do Git).
+
+O gesto precisa ficar parado um instante para valer; segurar a mão aberta não fica pausando e despausando;
+e a mão passando para o lado não conta como "mão aberta". `JARVIS_CAMERA=1` escolhe outra webcam.
+"Desliga os gestos" / "desliga o modo presença" liberam a câmera.
+
+## Holograma 3D
+
+Botão **3D** no topo do HUD, tecla **H** ou **"Jarvis, modo holograma"**: o reator vira um holograma em
+Three.js, com núcleo brilhante, anéis de giroscópio, o anel segmentado do reator, um globo de arame e
+partículas. Ele muda de cor com o estado (azul esperando, dourado pensando) e pulsa com a voz.
+O Three.js vem junto, na pasta `hud/web/vendor`, então funciona sem internet. A escolha fica salva no
+navegador. Se o PC não tiver WebGL, o botão some e fica o reator clássico.
+
+## Modo foco
+
+**"Jarvis, modo foco por 50 minutos"** (ou "...com música"):
+- fecha o que distrai (padrão: Discord, WhatsApp, Telegram e Steam; mude com `JARVIS_FOCO_FECHAR=discord,steam`);
+- deixa a luz branca e forte, se a casa estiver conectada; com "com música", toca uma playlist lofi;
+- durante o foco, **"abre o Discord" é barrado**. Se quiser mesmo: "abre o Discord mesmo assim";
+- avisa quando faltam 5 minutos e quando acaba, por voz e no celular (se os avisos estiverem ligados).
+
+"Quanto falta?" (`tempo_de_foco`) e "cancela o foco" (`cancelar_foco`).
+
+## Escrever por você
+
+**"Jarvis, escreve uma resposta educada dizendo que chego às 8"**: ele escreve o texto e cola onde o seu
+cursor estava (WhatsApp Web, e-mail, Word, VS Code...). Ele lembra qual janela você usava **antes** de
+falar com ele, então funciona mesmo digitando o pedido no HUD. Cola com Ctrl+V e devolve o que você tinha
+copiado antes. **Nunca aperta Enter**: quem envia é você, depois de conferir (`digitar_texto`).
+
+## Só obedece a sua voz
+
+1. **"Jarvis, aprende a minha voz"**: ele pede 3 frases; repita cada uma com a sua voz normal.
+2. Pronto: se outra pessoa (ou a TV, ou um vídeo) disser "Jarvis", ele ignora e mostra no HUD
+   *"Voz não reconhecida"*, com a nota.
+
+- **"Obedece qualquer voz"** desliga; **"só obedece a minha voz"** liga de novo.
+- **"Você não me reconheceu"** / **"fica menos rígido"** baixa o limite; **"fica mais rígido"** sobe.
+- Digitar no HUD, o celular e o **Ctrl+Alt+J** continuam funcionando sempre: você nunca fica trancado fora.
+- Usa um modelo pequeno (CAM++, uns 28 MB, baixado na primeira vez) que transforma a fala num vetor que
+  descreve a **voz**, não as palavras. A sua impressão de voz fica em `voz_dono.json`, só no seu PC (fora
+  do Git), e nenhum áudio é salvo. `JARVIS_LIMITE_VOZ=0.4` força um limite (0 a 1; maior = mais rígido).
 
 ## Testes automatizados
 
@@ -519,7 +571,12 @@ jarvis/
     ├── vigia_pc.py    # avisos de temperatura, memória e disco
     ├── atualizacao.py # atualização automática pelo GitHub Releases
     ├── camera.py      # presença e gestos pela webcam
-    └── gmail.py       # e-mails não lidos (só leitura)
+    ├── gestos.py      # os 14 gestos, personalização e o guia ilustrado
+    ├── foco.py        # modo foco
+    ├── escrita.py     # escrever onde o cursor está
+    ├── voz_dono.py    # só obedece a voz do dono (lógica em voz/identidade.py)
+    ├── gmail.py       # e-mails não lidos (só leitura)
+    └── holograma.py   # liga o holograma 3D do HUD
 ```
 
 ## Criando uma ferramenta nova

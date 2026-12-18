@@ -7,13 +7,9 @@ salvo ou enviado. As duas funções vêm DESLIGADAS; ligue por voz:
     "Jarvis, liga os gestos"           -> controle de música e volume com a mão
 Enquanto alguma das duas estiver ligada, a luz da webcam fica acesa.
 
-Gestos (mão aberta na frente da câmera, a uns 50 cm a 1 m):
-    ✋ mão aberta      -> pausa / continua a música
-    ✌ dois dedos (V)   -> próxima música
-    🤟 "eu te amo"      -> música anterior
-    👍 joinha           -> aumenta o volume
-    👎 joinha para baixo -> diminui o volume
-    ☝ indicador para cima -> o Jarvis começa a ouvir (como dizer "Jarvis")
+Gestos: são 14 (mão aberta, V, joinha, rock, OK, três dedos, passar a mão para o lado...).
+"Jarvis, me mostra os gestos" abre um guia ilustrado, e dá para trocar o que cada um faz
+por voz. Detalhes em ferramentas/gestos.py.
 
 Presença usa o detector de rostos que já vem no OpenCV. Gestos usam o MediaPipe
 (o modelo, uns 8 MB, é baixado na primeira vez para a pasta "modelos").
@@ -41,17 +37,6 @@ URLS_MODELO_GESTOS = [
 
 ao_chegar = []        # funções chamadas com o texto da saudação
 ao_gesto = []         # funções chamadas com (gesto, descrição) para o HUD mostrar
-ao_pedir_escuta = []  # funções chamadas quando você levanta o indicador
-
-GESTOS = {
-    "Open_Palm": ("tocar_pausar", "✋ Pausar / continuar"),
-    "Victory": ("proxima", "✌ Próxima música"),
-    "ILoveYou": ("anterior", "🤟 Música anterior"),
-    "Thumb_Up": ("volume_mais", "👍 Volume +10"),
-    "Thumb_Down": ("volume_menos", "👎 Volume −10"),
-    "Pointing_Up": ("ouvir", "☝ Ouvindo"),
-}
-REPETEM_SEGURANDO = {"volume_mais", "volume_menos"}
 
 
 # ---------------------------------------------------------------- lógica (testável sem câmera)
@@ -89,43 +74,6 @@ class Presenca:
             self.presente = True
             return (agora - (self.saiu_em or agora)) / 60
         return None
-
-
-class Gestos:
-    """Transforma o gesto de cada quadro em ações, sem disparar sem querer."""
-
-    def __init__(self, estavel=3, espera=1.2, repetir=0.8, confianca=0.6):
-        self.estavel = estavel        # quadros seguidos com o mesmo gesto
-        self.espera = espera          # segundos até aceitar outro gesto
-        self.repetir = repetir        # volume: repete enquanto segura
-        self.confianca = confianca
-        self.atual, self.contagem = None, 0
-        self.ultimo_disparo, self.ultimo_gesto = -1e9, None
-
-    def atualizar(self, gesto, confianca, agora):
-        """Devolve a ação a executar (ex.: 'proxima') ou None."""
-        if gesto not in GESTOS or confianca < self.confianca:
-            gesto = None
-        if gesto != self.atual:
-            self.atual, self.contagem = gesto, 0
-            if gesto is None:
-                self.ultimo_gesto = None  # baixou a mão: o mesmo gesto pode valer de novo
-            return None
-        if gesto is None:
-            return None
-        self.contagem += 1
-        if self.contagem < self.estavel:
-            return None
-        acao = GESTOS[gesto][0]
-        if gesto == self.ultimo_gesto:  # continua segurando o mesmo gesto
-            if acao in REPETEM_SEGURANDO and agora - self.ultimo_disparo >= self.repetir:
-                self.ultimo_disparo = agora
-                return acao
-            return None
-        if agora - self.ultimo_disparo < self.espera:
-            return None
-        self.ultimo_disparo, self.ultimo_gesto = agora, gesto
-        return acao
 
 
 def saudacao(minutos_fora, nome, hora):
@@ -185,21 +133,6 @@ def _modelo_gestos():
     raise RuntimeError("não consegui baixar o modelo de gestos (confira a internet)")
 
 
-def _executar_gesto(acao):
-    from . import midia
-
-    if acao in ("tocar_pausar", "proxima", "anterior"):
-        midia.controlar_midia(acao)
-    elif acao in ("volume_mais", "volume_menos"):
-        vol = midia._volume()
-        atual = round(vol.GetMasterVolumeLevelScalar() * 100)
-        novo = max(0, min(100, atual + (10 if acao == "volume_mais" else -10)))
-        vol.SetMasterVolumeLevelScalar(novo / 100, None)
-    elif acao == "ouvir":
-        for funcao in list(ao_pedir_escuta):
-            funcao()
-
-
 def _avisar(lista, *args):
     for funcao in list(lista):
         try:
@@ -216,7 +149,10 @@ def _laco():
     indice = int(os.getenv("JARVIS_CAMERA", "0") or 0)
     rosto_detector = cv2.CascadeClassifier(cv2.data.haarcascades + "haarcascade_frontalface_default.xml")
     presenca = Presenca(float(os.getenv("JARVIS_AUSENCIA_MIN", "5") or 5))
-    gestos = Gestos()
+    from . import gestos as catalogo
+
+    gestos = catalogo.Gestos()
+    deslize = catalogo.Deslize()
     reconhecedor = None
     camera = None
     proxima_checagem_rosto = 0.0
@@ -269,15 +205,29 @@ def _laco():
                 rgb = cv2.cvtColor(quadro, cv2.COLOR_BGR2RGB)
                 imagem = mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb)
                 resultado = reconhecedor.recognize_for_video(imagem, int((agora - inicio) * 1000))
-                nome, nota = None, 0.0
+                categoria, pontos = None, None
                 if resultado.gestures and resultado.gestures[0]:
                     melhor = resultado.gestures[0][0]
-                    nome, nota = melhor.category_name, melhor.score or 0.0
-                acao = gestos.atualizar(nome, nota, agora)
-                if acao:
-                    _avisar(ao_gesto, nome, GESTOS[nome][1])
+                    if (melhor.score or 0) >= 0.5:
+                        categoria = melhor.category_name
+                if resultado.hand_landmarks:
+                    pontos = [(p.x, p.y) for p in resultado.hand_landmarks[0]]
+                gesto = catalogo.classificar(categoria, pontos)
+                centro = (sum(pontos[i][0] for i in (0, 5, 9, 13, 17)) / 5) if pontos else None
+
+                disparo = None
+                movimento = deslize.atualizar(centro, gesto == "mao_aberta", agora)
+                if movimento:
+                    disparo = gestos.disparar_movimento(movimento, agora)
+                elif not deslize.movendo(agora):  # mão passando não conta como "mão aberta parada"
+                    disparo = gestos.atualizar(gesto, agora, catalogo.repete(gesto))
+                else:
+                    gestos.atualizar(None, agora)
+                if disparo:
                     try:
-                        _executar_gesto(acao)
+                        descricao = catalogo.executar(disparo)
+                        if descricao:
+                            _avisar(ao_gesto, disparo, descricao)
                     except Exception:
                         pass
                 time.sleep(0.05)  # uns 12 quadros por segundo
@@ -332,9 +282,9 @@ def modo_presenca(ligar):
 
 
 @ferramenta(
-    "Liga ou desliga o controle por gestos com a mão pela webcam: mão aberta pausa, V passa a música, "
-    "joinha aumenta o volume, joinha para baixo diminui, indicador para cima faz o Jarvis ouvir. "
-    "Use para 'liga os gestos', 'desliga os gestos'.",
+    "Liga ou desliga o controle por gestos com a mão pela webcam (14 gestos: mão aberta pausa, V passa "
+    "a música, joinha muda o volume, indicador faz o Jarvis ouvir, rock, OK, três dedos...). "
+    "Use para 'liga os gestos', 'desliga os gestos'. Para ver todos, use guia_de_gestos.",
     parametros={"ligar": {"type": "boolean", "description": "true liga, false desliga"}},
     obrigatorios=["ligar"],
 )
@@ -343,7 +293,7 @@ def controle_por_gestos(ligar):
     _salvar(gestos=ligar)
     if ligar:
         iniciar()
-        return ("Gestos ligados: mão aberta pausa, V passa a música, joinha aumenta o volume, joinha para "
-                "baixo diminui e o indicador para cima me faz ouvir. Na primeira vez eu baixo o modelo "
-                "de gestos, uns 8 MB.")
+        return ("Gestos ligados: mão aberta pausa, V passa a música, joinha muda o volume e o indicador "
+                "me faz ouvir. São 14 no total: diga 'me mostra os gestos' para ver o guia. "
+                "Na primeira vez eu baixo o modelo de gestos, uns 8 MB.")
     return "Gestos desligados." + ("" if configuracao()["presenca"] else " A câmera foi liberada.")

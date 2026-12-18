@@ -102,16 +102,21 @@ class Ouvido:
         """
         self.detector.reset()
         fala, antes = [], deque(maxlen=int(0.4 / SEG_POR_BLOCO))
+        recentes = deque(maxlen=int(2.0 / SEG_POR_BLOCO))  # últimos 2 s (para conferir de quem é a voz)
         falando, altos, silencio = False, 0, 0.0
+        self.ultimo_audio, self.ultima_forcada = None, False
         while True:
             bloco = self._bloco()
+            recentes.append(bloco)
             pontuacao = self.detector.predict(bloco)["hey_jarvis"]
             if self._forcar.is_set():
                 self._forcar.clear()
                 self.detector.reset()
+                self.ultima_forcada = True  # tecla, botão ou gesto: não é voz para conferir
                 return 1.0
             if pontuacao >= self.limiar_ativacao:
                 self.detector.reset()
+                self.ultimo_audio = np.concatenate(recentes).astype(np.float32) / 32768.0
                 return float(pontuacao)
             if verificar:
                 texto = verificar()

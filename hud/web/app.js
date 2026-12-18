@@ -22,7 +22,9 @@ const estado = {
   fala: null,        // { valores, passo, inicio }
   cor: [79, 216, 255],
   ultimoNivelMic: 0,
+  energia: 0.4,
 };
+window.jarvisEstado = estado; // o holograma 3D (holograma.js) lê daqui
 
 /* ---------------- relógio ---------------- */
 function atualizarRelogio() {
@@ -175,6 +177,10 @@ function tratar(evento) {
     case "ferramenta": {
       const args = Object.entries(evento.argumentos || {}).map(([k, v]) => `${k}=${v}`).join(", ");
       adicionar("ferramenta", `⚙ ${escapar(evento.nome)}(${escapar(args)})<br><span>→ ${escapar(evento.resultado)}</span>`);
+      if (evento.nome === "modo_holograma" && window.jarvisHolograma) {
+        const pedido = (evento.argumentos || {}).ligar;
+        window.jarvisHolograma.definir(pedido === undefined ? !window.jarvisHolograma.ligado() : pedido === true || pedido === "true");
+      }
       break;
     }
     case "coach":
@@ -373,7 +379,12 @@ function desenhar(agora) {
     : estado.atual === "iniciando" ? 0.3 + 0.2 * Math.abs(Math.sin(t * 3))
     : 0.45 + n * 0.55;
 
+  estado.energia = energia;
   ctx.clearRect(0, 0, w, h);
+  if (document.body.classList.contains("modo-3d")) { // o holograma desenha no lugar
+    requestAnimationFrame(desenhar);
+    return;
+  }
   ctx.save();
   ctx.translate(w / 2, h / 2);
   ctx.globalCompositeOperation = "lighter";

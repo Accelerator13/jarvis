@@ -11,6 +11,7 @@ Ver vozes:       python jarvis_voz.py --vozes
 Testar a voz:    python jarvis_voz.py --testar-voz [nome-da-voz]
 """
 
+import logging
 import os
 import re
 import sys
@@ -185,13 +186,33 @@ def main(hud=None):
 
     vigia_pc.ao_alertar.append(lambda texto: dizer(texto))
     vigia_pc.ao_alertar.append(lambda texto: push.enviar_em_segundo_plano("Aviso do PC", texto))
+
+    # Escrever por você: lembra a última janela que você usou (para colar o texto nela)
+    from ferramentas import escrita
+
+    escrita.iniciar_rastreio()
+
+    # Modo foco: avisos de "faltam 5 minutos" e "acabou"
+    from ferramentas import foco
+
+    foco.ao_avisar.append(lambda texto: dizer(texto))
+    foco.ao_avisar.append(lambda texto: push.enviar_em_segundo_plano("Modo foco", texto))
     vigia_pc.iniciar_vigia()
 
     # Câmera (opcional, vem desligada): "bem-vindo de volta" e gestos com a mão
     from ferramentas import camera
 
     camera.ao_chegar.append(lambda texto: dizer(texto))
-    camera.ao_pedir_escuta.append(ouvido.forcar_ativacao)
+    # "Só obedece a sua voz": o cadastro grava pelo microfone e fala em voz alta
+    from ferramentas import voz_dono
+
+    voz_dono.gravar = lambda: ouvido.gravar_comando(espera_inicio=8)
+    voz_dono.falar = lambda texto: dizer(texto)
+
+    from ferramentas import gestos
+
+    gestos.ao_pedir_escuta.append(ouvido.forcar_ativacao)
+    gestos.ao_falar.append(lambda texto: dizer(texto))
     camera.ao_gesto.append(lambda gesto, descricao: getattr(hud, "aviso", lambda t: None)(descricao))
     camera.iniciar()
 
@@ -223,9 +244,22 @@ def main(hud=None):
         if os.getenv("JARVIS_COACH_AUTO", "1") != "0" and coach.pasta_coach():
             print(coach.iniciar())
 
+    def voz_do_dono(audio):
+        """Com o 'só obedece a sua voz' ligado, confere se quem chamou foi você."""
+        from voz import identidade
+
+        aceito, nota = identidade.verificar(audio)
+        if not aceito:
+            logging.info("Voz não reconhecida (nota %.2f)", nota)
+            hud.aviso(f"Voz não reconhecida ({nota:.2f}): só obedeço à voz cadastrada.")
+        return aceito
+
     def ouvir_nome(audio):
         texto = transcritor.transcrever_rapido(audio)
-        return separar_nome(texto) if texto else (False, "")
+        achou, resto = separar_nome(texto) if texto else (False, "")
+        if achou and not voz_do_dono(audio):
+            return False, ""
+        return achou, resto
 
     def depois_da_resposta():
         """Escuta a resposta a um 'Confirma?' ou a continuação da conversa."""
@@ -290,6 +324,9 @@ def main(hud=None):
                 if not processar(chamada):
                     return True
                 continue
+
+            if isinstance(chamada, float) and not ouvido.ultima_forcada and not voz_do_dono(ouvido.ultimo_audio):
+                continue  # "Hey Jarvis" de outra voz (TV, visita): ignora
 
             bipe()
             pedido = chamada[1] if isinstance(chamada, tuple) else ""

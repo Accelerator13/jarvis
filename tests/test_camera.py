@@ -57,50 +57,6 @@ def test_saudacao(minutos, hora, trecho):
     assert trecho in camera.saudacao(minutos, "senhor", hora)
 
 
-# ---------------------------------------------------------------- gestos
-
-def quadros(g, sequencia, inicio=0.0, passo=0.08):
-    acoes, t = [], inicio
-    for gesto in sequencia:
-        acao = g.atualizar(gesto, 0.9, t)
-        if acao:
-            acoes.append(acao)
-        t += passo
-    return acoes, t
-
-
-def test_gesto_precisa_ficar_parado_um_instante():
-    g = camera.Gestos()
-    assert quadros(g, ["Open_Palm", "Open_Palm"])[0] == []          # rápido demais
-    assert quadros(g, ["Open_Palm"] * 5)[0] == ["tocar_pausar"]
-
-
-def test_segurar_a_mao_aberta_nao_pausa_e_despausa():
-    g = camera.Gestos()
-    acoes, _ = quadros(g, ["Open_Palm"] * 60)  # quase 5 segundos com a mão aberta
-    assert acoes == ["tocar_pausar"]
-
-
-def test_segurar_joinha_vai_aumentando_o_volume():
-    g = camera.Gestos()
-    acoes, _ = quadros(g, ["Thumb_Up"] * 30)  # 2,4 segundos
-    assert acoes.count("volume_mais") >= 3
-
-
-def test_baixar_a_mao_permite_repetir_o_gesto():
-    g = camera.Gestos()
-    acoes, t = quadros(g, ["Victory"] * 6)
-    acoes2, t = quadros(g, [None] * 20, inicio=t)
-    acoes3, _ = quadros(g, ["Victory"] * 6, inicio=t)
-    assert acoes + acoes2 + acoes3 == ["proxima", "proxima"]
-
-
-def test_confianca_baixa_e_gestos_desconhecidos_sao_ignorados():
-    g = camera.Gestos()
-    assert all(g.atualizar("Open_Palm", 0.3, i * 0.1) is None for i in range(10))
-    assert all(g.atualizar("Closed_Fist", 0.95, i * 0.1) is None for i in range(10))
-
-
 def test_ligar_e_desligar_salva_a_escolha(tmp_path, monkeypatch):
     monkeypatch.setattr(camera, "ARQ_ESTADO", tmp_path / "estado.json")
     monkeypatch.setattr(camera, "iniciar", lambda: None)

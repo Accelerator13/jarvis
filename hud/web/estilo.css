@@ -86,7 +86,7 @@ body.desconectado .pilula i { background: var(--vermelho); box-shadow: 0 0 10px 
 .relogio { justify-self: end; text-align: right; }
 .topo { position: relative; }
 .btn-celular {
-  position: absolute; right: 200px; top: 26px; width: 40px; height: 40px; display: grid; place-items: center;
+  position: absolute; right: 310px; top: 26px; width: 40px; height: 40px; display: grid; place-items: center;
   border: 1px solid var(--linha); background: rgba(4, 18, 28, 0.6); color: var(--ciano); cursor: pointer; border-radius: 10px;
 }
 .btn-celular[hidden] { display: none; }
@@ -201,6 +201,17 @@ body.desconectado .pilula i { background: var(--vermelho); box-shadow: 0 0 10px 
 /* ---------- centro ---------- */
 .centro { position: relative; display: grid; grid-template-rows: 1fr auto; min-height: 0; }
 #reator { width: 100%; height: 100%; min-height: 0; display: block; }
+#holograma { position: absolute; inset: 0; width: 100%; height: calc(100% - 90px); display: none; }
+.modo-3d #holograma { display: block; }
+.modo-3d #reator { visibility: hidden; }
+.btn-3d {
+  position: absolute; right: 360px; top: 26px; height: 40px; padding: 0 12px;
+  font: 600 12px/1 "Share Tech Mono", monospace; letter-spacing: 0.15em;
+  color: var(--ciano); background: rgba(4, 18, 28, 0.6); border: 1px solid var(--linha); border-radius: 10px; cursor: pointer;
+}
+.btn-3d:hover { background: var(--ciano-fraco); }
+.btn-3d[aria-pressed="true"] { color: var(--fundo); background: var(--ciano); box-shadow: 0 0 14px rgba(79, 216, 255, 0.5); }
+.btn-3d[hidden] { display: none; }
 .estado { text-align: center; padding-bottom: 6px; min-height: 92px; }
 .estado strong {
   display: block; font-size: 22px; font-weight: 600; letter-spacing: 0.34em; text-transform: uppercase;
@@ -291,6 +302,7 @@ body[data-estado="ouvindo"] .btn-falar { background: var(--ciano-fraco); box-sha
   .relogio strong { font-size: 24px; }
   .relogio span { display: none; }
   .btn-celular { right: 110px; top: 16px; }
+  .btn-3d { right: 16px; top: 64px; height: 32px; padding: 0 10px; }
   .pilula { grid-column: 1 / -1; grid-row: 2; justify-self: start; }
   .layout { grid-template-columns: 1fr; padding: 8px 16px; }
   .centro { height: 60vh; order: -1; }

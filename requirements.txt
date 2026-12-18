@@ -53,3 +53,6 @@ mediapipe
 
 # Avisos no celular (Web Push)
 pywebpush
+
+# Só obedece a voz do dono (reconhecimento de locutor, local)
+sherpa-onnx

@@ -181,11 +181,18 @@ def _abrir(destino):
 
 @ferramenta(
     "Abre qualquer programa instalado no PC pelo nome ou apelido "
-    "(ex.: 'discord', 'spotify', 'valorant', 'obs', 'whatsapp', 'vscode').",
-    {"nome": {"type": "string", "description": "Nome ou apelido do programa"}},
+    "(ex.: 'discord', 'spotify', 'valorant', 'obs', 'whatsapp', 'vscode'). Durante o modo foco, "
+    "distrações só abrem com mesmo_assim=true (quando o usuário diz 'mesmo assim').",
+    {"nome": {"type": "string", "description": "Nome ou apelido do programa"},
+     "mesmo_assim": {"type": "boolean", "description": "true para abrir mesmo durante o modo foco"}},
     ["nome"],
 )
-def abrir_programa(nome):
+def abrir_programa(nome, mesmo_assim=False):
+    from . import foco
+
+    if foco.bloqueia(nome) and mesmo_assim not in (True, "true", "sim"):
+        return (f"Você está no modo foco (faltam {foco.minutos_restantes()} minutos), então não abri "
+                f"{nome}. Se quiser mesmo, diga 'abre {nome} mesmo assim' ou 'cancela o foco'.")
     pedido = _normalizar(nome)
     if pedido in SISTEMA:
         _abrir(SISTEMA[pedido])
