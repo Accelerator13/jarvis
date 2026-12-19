@@ -87,6 +87,8 @@ Whisper `large-v3-turbo` (uns 1,6 GB). Depois disso, abre rápido.
 | `JARVIS_VELOCIDADE` | Ritmo da fala. `-4%` = calmo, estilo Jarvis |
 | `JARVIS_EFEITO` | Efeito de "voz de IA" (eco curto e tom metálico). `0` desliga, `1` = forte |
 | `JARVIS_WHISPER` | Modelo do Whisper. Mais leve: `small` |
+| `JARVIS_CONTEXTO` | Memória da IA por pedido, em tokens (padrão `8192`, uns 1,2 GB de VRAM). Menos = mais leve |
+| `JARVIS_MANTER_IA` | Quanto tempo a IA fica na placa de vídeo depois do último pedido (padrão `15m`). `2m` libera a VRAM mais cedo para jogos (o pedido seguinte demora uns segundos a mais) |
 | `JARVIS_LIMIAR` | Sensibilidade do "Hey Jarvis" (padrão 0.35). Mais baixo = ativa mais fácil |
 | `JARVIS_VOZ_MINIMA` | Volume mínimo pra contar como fala (padrão 180). Mais baixo = percebe voz mais baixa |
 | `JARVIS_SILENCIO` | Segundos de silêncio pra ele achar que você terminou (padrão 1.2) |
@@ -597,6 +599,22 @@ um roteador que encaminhe o pacote (ou um aparelho sempre ligado na rede, como u
 
 A página do projeto (pasta `site/`) é publicada pelo GitHub Pages a cada push
 (`.github/workflows/site.yml`): <https://accelerator13.github.io/jarvis/>.
+
+## Desempenho
+
+O Jarvis foi ajustado para pesar pouco no PC enquanto você joga:
+
+- **Só as ferramentas que importam**: em vez de mandar as 87 ferramentas para a IA a cada pergunta
+  (uns 9.500 tokens), ele manda as ~20 que combinam com o pedido. Se a IA disser que não tem como, ele
+  tenta de novo com todas.
+- **Texto do sistema fixo**: a hora e as anotações vão junto do pedido, então o Ollama reaproveita o
+  que já calculou das outras vezes.
+- **Mesmo tamanho de memória em tudo** (`JARVIS_CONTEXTO`): o Ollama não recarrega a IA no meio do caminho.
+- **Reconhecimento do nome mais leve**: a passada rápida do Whisper pula barulho de jogo e música (VAD)
+  e, quando o pedido vem junto com o nome, ele transcreve de novo com a versão caprichada.
+- **Placa de vídeo lida pela NVML**, sem abrir o `nvidia-smi` a cada 1,5 s; sem o HUD na tela, a leitura
+  fica a cada 10 s.
+- O registro (`jarvis.log`) mostra quanto tempo cada resposta levou (`RESPOSTA em 1.8s`).
 
 ## Testes automatizados
 

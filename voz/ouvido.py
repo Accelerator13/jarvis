@@ -40,6 +40,7 @@ class Ouvido:
         self.pausado = False
         self.ao_nivel = None  # o HUD recebe o volume da sua voz enquanto você fala
         self._forcar = threading.Event()  # tecla de atalho / botão: ativa sem "Hey Jarvis"
+        self.dispositivo = microfone
         self.stream = sd.InputStream(
             samplerate=TAXA, channels=1, dtype="int16", blocksize=BLOCO,
             device=microfone, callback=self._ao_receber_audio,
@@ -77,6 +78,18 @@ class Ouvido:
             pass
         self._limpar_fila()
         novo.start()
+        try:  # alguns microfones abrem mas não mandam som (desligados, em uso exclusivo...)
+            self.fila.put(self.fila.get(timeout=3))
+        except queue.Empty:
+            novo.stop()
+            novo.close()
+            self.stream = sd.InputStream(
+                samplerate=TAXA, channels=1, dtype="int16", blocksize=BLOCO,
+                device=self.dispositivo, callback=self._ao_receber_audio,
+            )
+            self.stream.start()
+            raise RuntimeError("esse microfone não mandou som nenhum; continuei com o anterior")
+        self.dispositivo = dispositivo
         self.limiar_voz = self._calibrar()
 
     def forcar_ativacao(self):

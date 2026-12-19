@@ -39,11 +39,11 @@ def _perguntar_ao_modelo(imagem, pergunta):
     opcoes = {"temperature": 0.2, "num_predict": 600}
     try:
         resposta = ollama.chat(model=MODELO_VISAO, messages=mensagens, think=False,
-                               options=opcoes, keep_alive="3m")
+                               options=opcoes, keep_alive="1m")
     except Exception as erro:
         if "think" not in str(erro).lower():
             raise
-        resposta = ollama.chat(model=MODELO_VISAO, messages=mensagens, options=opcoes, keep_alive="3m")
+        resposta = ollama.chat(model=MODELO_VISAO, messages=mensagens, options=opcoes, keep_alive="1m")
     return (resposta.message.content or "").strip()
 
 

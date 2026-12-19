@@ -268,8 +268,11 @@ VAGA: {titulo}
 
 CURRÍCULO:
 {_texto_curriculo(cv)[:3500]}"""
+    from config import CONTEXTO, MANTER_IA
+
+    # mesmo tamanho de memória do cérebro: assim o Ollama não recarrega a IA só para isso
     resposta = ollama.chat(model=MODELO, messages=[{"role": "user", "content": pedido}], think=False,
-                           format="json", options={"temperature": 0.3})
+                           format="json", options={"temperature": 0.3, "num_ctx": CONTEXTO}, keep_alive=MANTER_IA)
     conteudo = resposta["message"]["content"] if isinstance(resposta, dict) else resposta.message.content
     resumo = str(json.loads(conteudo).get("resumo", "")).strip()
     if len(resumo) < 80:

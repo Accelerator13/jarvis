@@ -6,6 +6,10 @@ load_dotenv()
 
 # ---------- Cérebro ----------
 MODELO = os.getenv("JARVIS_MODELO", "qwen3:8b")
+# Memória da IA por pedido (tokens). 8192 cabe com folga e gasta ~1,2 GB de VRAM; mais = mais VRAM.
+CONTEXTO = int(os.getenv("JARVIS_CONTEXTO", "8192"))
+# Quanto tempo a IA fica carregada na placa de vídeo depois do último pedido ("0" libera na hora)
+MANTER_IA = os.getenv("JARVIS_MANTER_IA", "15m")
 MODELO_VISAO = os.getenv("JARVIS_MODELO_VISAO", "qwen3-vl:4b")   # enxerga a tela
 CIDADE_PADRAO = os.getenv("JARVIS_CIDADE", "Uberlândia")
 NOME_USUARIO = os.getenv("JARVIS_USUARIO", "senhor")

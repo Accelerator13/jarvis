@@ -35,19 +35,31 @@ def ferramenta(descricao, parametros=None, obrigatorios=None, perigosa=False, pr
     return decorador
 
 
-def schemas():
-    """Formato que o Ollama espera (o mesmo da OpenAI)."""
+def _curta(descricao):
+    """Só a primeira frase (para mandar todas as ferramentas sem estourar a memória da IA)."""
+    frase = descricao.split(". ")[0].strip()
+    return frase if frase.endswith(".") else frase + "."
+
+
+def schemas(nomes=None, curtas=False):
+    """Formato que o Ollama espera (o mesmo da OpenAI). `nomes`: só essas ferramentas, nessa ordem."""
+    escolhidas = FERRAMENTAS.values() if nomes is None else [FERRAMENTAS[n] for n in nomes if n in FERRAMENTAS]
     return [
         {
             "type": "function",
             "function": {
                 "name": f["schema"]["name"],
-                "description": f["schema"]["description"],
-                "parameters": f["schema"]["input_schema"],
+                "description": _curta(f["schema"]["description"]) if curtas else f["schema"]["description"],
+                "parameters": _sem_descricoes(f["schema"]["input_schema"]) if curtas else f["schema"]["input_schema"],
             },
         }
-        for f in FERRAMENTAS.values()
+        for f in escolhidas
     ]
+
+
+def _sem_descricoes(esquema):
+    props = {k: {c: v for c, v in p.items() if c != "description"} for k, p in esquema.get("properties", {}).items()}
+    return {**esquema, "properties": props}
 
 
 def _filtrar(func, argumentos):

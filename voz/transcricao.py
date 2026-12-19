@@ -44,7 +44,8 @@ class Transcritor:
     def transcrever_rapido(self, audio):
         """Versão ligeira (sem busca em feixe), usada pra perceber o nome "Jarvis" em frases curtas."""
         segmentos, _ = self.modelo.transcribe(
-            audio, language="pt", beam_size=1, best_of=1, vad_filter=False,
+            audio, language="pt", beam_size=1, best_of=1, vad_filter=True,  # barulho de jogo/música: pula
+            max_new_tokens=60,
             initial_prompt="Jarvis.", condition_on_previous_text=False, without_timestamps=True,
         )
         texto = " ".join(s.text.strip() for s in segmentos).strip()

@@ -2,6 +2,7 @@
 ollama
 python-dotenv
 psutil
+nvidia-ml-py  # temperatura e uso da placa de vídeo sem abrir o nvidia-smi
 pyautogui
 pycaw
 comtypes

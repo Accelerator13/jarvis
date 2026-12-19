@@ -4,6 +4,7 @@ que ele pedir, em loop, até ele ter a resposta final.
 """
 
 import json
+import time
 import logging
 import re
 import unicodedata
@@ -12,18 +13,21 @@ from datetime import datetime
 import ollama
 
 import ferramentas
-from config import INSTRUCAO_VOZ, MODELO, PERSONALIDADE
+from config import CONTEXTO, INSTRUCAO_VOZ, MANTER_IA, MODELO, PERSONALIDADE
 from ferramentas import memoria
 
 DIAS = ["segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado", "domingo"]
 
+# Registro que guarda as últimas sessões (antes ele era apagado a cada vez que o Jarvis abria)
+from logging.handlers import RotatingFileHandler  # noqa: E402
+
 logging.basicConfig(
-    filename="jarvis.log",
     level=logging.INFO,
     format="%(asctime)s %(message)s",
-    encoding="utf-8",
+    handlers=[RotatingFileHandler("jarvis.log", maxBytes=1_000_000, backupCount=2, encoding="utf-8")],
 )
 logging.getLogger("httpx").setLevel(logging.WARNING)  # tira o barulho do log
+logging.getLogger("faster_whisper").setLevel(logging.WARNING)  # "Processing audio..." a cada barulho
 
 AFIRMATIVOS = ("sim", "confirmo", "confirma", "confirmar", "confirmado", "pode", "manda", "faz", "faca",
                "ok", "okay", "beleza", "isso", "claro", "positivo", "afirmativo", "autorizo", "vai", "bora",
@@ -168,6 +172,12 @@ def corrigir_transcricao(texto):
     for padrao, troca in CORRECOES:
         texto = padrao.sub(troca, texto)
     return texto
+
+
+# A IA disse que não tem como fazer: talvez só faltou a ferramenta entre as escolhidas
+NAO_TEM_COMO = re.compile(r"\b(nao (esta|estao|esta mais|tenho|tem|consigo|posso|existe|ha)\b.{0,40}"
+                          r"\b(disponive\w*|ferramenta\w*|funcao|funcoes|funcionalidade\w*|acesso|como)|"
+                          r"nao (tenho|tem|ha) (uma |nenhuma )?(ferramenta|funcao|opcao))")
 
 
 def chamadas_no_texto(texto):
@@ -339,19 +349,41 @@ class Cerebro:
         self.ao_usar_ferramenta = None  # o HUD mostra cada ferramenta usada
         self.pendente = None  # ação perigosa esperando o seu "sim": (nome, argumentos, descrição)
         self.sistema = PERSONALIDADE + (INSTRUCAO_VOZ if modo_voz else "")
+        self._recentes = []  # ferramentas usadas há pouco (vão junto no próximo pedido)
 
     def _sistema_agora(self):
         """Personalidade + data/hora atual + anotações (montado a cada pedido)."""
+        return f"{self.sistema}\n\n{self._contexto()}"
+
+    def _contexto(self):
+        """O que muda a cada pedido: hora, anotações, persona e treino."""
         agora = datetime.now()
         from ferramentas import personalidade, treinos
 
-        return (f"{self.sistema}\n\nAgora é {DIAS[agora.weekday()]}, {agora:%d/%m/%Y}, {agora:%H:%M}."
+        return (f"Agora é {DIAS[agora.weekday()]}, {agora:%d/%m/%Y}, {agora:%H:%M}."
                 f"{memoria.resumo_para_contexto()}{personalidade.instrucao()}{treinos.instrucao()}")
 
+    def _mensagens(self, inicio, so_o_pedido_atual=False):
+        """Mensagens para a IA. O texto do sistema é sempre IGUAL (o Ollama reaproveita o que já calculou
+        e responde bem mais rápido); a hora e o contexto vão junto do pedido atual. Resultados de
+        ferramentas de pedidos antigos vão resumidos, para não lotar a memória da IA."""
+        mensagens = [{"role": "system", "content": self.sistema}]
+        for i, m in enumerate(self.historico):
+            if so_o_pedido_atual and i < inicio:
+                continue  # com todas as ferramentas na mesa, não sobra espaço para a conversa antiga
+            if i < inicio and isinstance(m, dict) and m.get("role") == "tool" and len(m.get("content", "")) > 700:
+                m = {**m, "content": m["content"][:700] + "..."}
+            if i == inicio:
+                m = {**m, "content": f"{m['content']}\n\n[Contexto, não comente: {self._contexto()}]"}
+            mensagens.append(m)
+        return mensagens
+
     def aquecer(self):
-        """Carrega o modelo na placa de vídeo antes do primeiro pedido."""
-        ollama.chat(model=MODELO, messages=[{"role": "user", "content": "oi"}],
-                    think=False, options={"num_predict": 1})
+        """Carrega o modelo na placa de vídeo antes do primeiro pedido (com o mesmo tamanho de
+        contexto dos pedidos, senão o Ollama recarrega tudo na primeira pergunta)."""
+        ollama.chat(model=MODELO, messages=[{"role": "system", "content": self.sistema},
+                                            {"role": "user", "content": "oi"}],
+                    think=False, options={"num_predict": 1, "num_ctx": CONTEXTO}, keep_alive=MANTER_IA)
 
     def _encurtar_historico(self):
         if len(self.historico) <= MAX_HISTORICO:
@@ -479,16 +511,24 @@ class Cerebro:
             self.historico += [{"role": "user", "content": texto}, {"role": "assistant", "content": resposta}]
             return resposta
 
+        inicio = len(self.historico)
         self.historico.append({"role": "user", "content": texto})
         feitas = {}  # ações já executadas neste pedido -> resultado
+        from ferramentas import selecao, treinos
+
+        extras = ("registrar_nota_entrevista", "encerrar_treino") if treinos.ativo() else ()
+        nomes = selecao.escolher(texto, recentes=self._recentes, extras=extras)
+        todas = False
+        inicio_ia = time.monotonic()
 
         for _ in range(8):  # limite de rodadas de ferramentas por pedido
             resposta = ollama.chat(
                 model=MODELO,
-                messages=[{"role": "system", "content": self._sistema_agora()}] + self.historico,
-                tools=ferramentas.schemas(),
+                messages=self._mensagens(inicio, so_o_pedido_atual=todas),
+                tools=ferramentas.schemas(None if todas else nomes, curtas=todas),
                 think=False,  # resposta mais rápida, sem o "pensamento" do Qwen3
-                options={"temperature": 0.3},
+                options={"temperature": 0.3, "num_ctx": CONTEXTO},
+                keep_alive=MANTER_IA,
             )
             mensagem = resposta.message
             if mensagem.content:
@@ -500,7 +540,14 @@ class Cerebro:
             else:
                 chamadas = chamadas_no_texto(mensagem.content)
                 if not chamadas:
+                    if not todas and not feitas and NAO_TEM_COMO.search(_normalizar(mensagem.content)):
+                        # disse que não tem como: talvez a ferramenta certa não estava entre as escolhidas
+                        logging.info("SEM A FERRAMENTA CERTA? tentando com todas: %s", (mensagem.content or "")[:120])
+                        todas = True
+                        continue
                     self.historico.append(mensagem)
+                    logging.info("RESPOSTA em %.1fs (%d ferramentas): %s", time.monotonic() - inicio_ia,
+                                 len(nomes), (mensagem.content or "")[:160])
                     return (mensagem.content or "").strip()
                 # escreveu a chamada como texto: guarda como chamada de verdade e executa
                 logging.info("CHAMADA EM TEXTO corrigida: %s", (mensagem.content or "")[:200])
@@ -537,6 +584,7 @@ class Cerebro:
                 else:
                     saida = self._executar(nome, args)
                     feitas[(nome, json.dumps(args, sort_keys=True, ensure_ascii=False))] = saida
+                    self._recentes = ([nome] + [n for n in self._recentes if n != nome])[:4]
                 self.historico.append({"role": "tool", "content": saida, "tool_name": nome})
 
             if pergunta:

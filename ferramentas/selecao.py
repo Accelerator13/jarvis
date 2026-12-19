@@ -1,0 +1,69 @@
+"""
+Escolhe quais ferramentas mandar para a IA em cada pedido.
+
+Mandar as 87 de uma vez custa uns 9.500 tokens por rodada: a IA local fica lenta (a placa de vídeo
+processa tudo isso a cada pergunta) e se confunde mais. Aqui o pedido é comparado com o nome e a
+descrição de cada ferramenta e vão só as que têm a ver, mais um núcleo que vale para quase tudo.
+Se a IA disser que não tem como fazer, o cérebro tenta de novo com todas.
+"""
+
+import re
+import unicodedata
+
+from .registro import FERRAMENTAS
+
+# Sempre vão: pedidos comuns e genéricos
+NUCLEO = ("hora_e_data", "clima", "pesquisar_na_internet", "abrir_programa", "fechar_programa",
+          "tocar_musica", "controlar_midia", "ajustar_volume", "criar_lembrete", "anotar", "status_pc")
+MAXIMO = 26
+
+PARADAS = set("""
+para pelo pela pelos pelas como qual quais quando onde quem esse essa isso este esta isto aquele aquela
+sobre entre depois antes ainda tambem muito pouco mais menos cada todo toda todos todas outro outra
+usuario usuarios jarvis ferramenta use usar quer querer diga dizer fala falar pedido pedidos exemplo
+padrao opcional numero texto nome favor voce minha meu meus minhas dele dela seus suas tudo nada
+""".split())
+
+
+def _normalizar(texto):
+    texto = unicodedata.normalize("NFKD", str(texto or "").lower())
+    return "".join(c for c in texto if not unicodedata.combining(c))
+
+
+def _raizes(texto):
+    """'desligar o computador' -> {'desli', 'compu'} (5 primeiras letras: pega desliga/desligar/desligue)."""
+    palavras = re.findall(r"[a-z0-9]+", _normalizar(texto))
+    return {p[:5] for p in palavras if len(p) >= 3 and p not in PARADAS}
+
+
+_indice = {}
+
+
+def _raizes_da_ferramenta(nome):
+    if nome not in _indice:
+        f = FERRAMENTAS[nome]["schema"]
+        partes = nome.replace("_", " ")
+        propriedades = " ".join((f.get("input_schema") or {}).get("properties", {}).keys())
+        _indice[nome] = (_raizes(partes), _raizes(f.get("description", "") + " " + propriedades))
+    return _indice[nome]
+
+
+def escolher(texto, recentes=(), extras=()):
+    """Nomes das ferramentas relevantes para o pedido (núcleo + as que combinam + as usadas há pouco)."""
+    pedido = _raizes(texto)
+    pontos = {}
+    for nome in FERRAMENTAS:
+        do_nome, da_descricao = _raizes_da_ferramenta(nome)
+        nota = 3 * len(pedido & do_nome) + len(pedido & da_descricao)
+        if nota:
+            pontos[nome] = nota
+    escolhidas = [n for n in NUCLEO if n in FERRAMENTAS]
+    for nome in list(recentes) + list(extras):
+        if nome in FERRAMENTAS and nome not in escolhidas:
+            escolhidas.append(nome)
+    for nome in sorted(pontos, key=lambda n: -pontos[n]):
+        if len(escolhidas) >= MAXIMO:
+            break
+        if nome not in escolhidas:
+            escolhidas.append(nome)
+    return escolhidas

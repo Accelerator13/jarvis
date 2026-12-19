@@ -138,16 +138,14 @@ def escolher_microfone(microfone):
         return f"Não achei o microfone '{microfone}'. Os que eu vejo são: {opcoes}."
     from .info import gravar_no_env
 
-    valor = "" if mic["indice"] is None else mic["nome"]
-    gravar_no_env("JARVIS_MICROFONE", valor)
     trocou = False
     for funcao in list(ao_trocar):
         try:
             funcao(mic["indice"])
             trocou = True
         except Exception as erro:
-            return (f"Salvei o {mic['nome']}, mas não consegui trocar agora ({erro}). "
-                    "Ele vale quando o Jarvis abrir de novo.")
+            return f"Não consegui usar o {mic['nome']}: {erro}. Confira se ele está ligado e tente outro."
+    gravar_no_env("JARVIS_MICROFONE", "" if mic["indice"] is None else mic["nome"])
     if trocou:
         return f"Pronto, agora estou ouvindo pelo {mic['nome']}. Medi o barulho do ambiente de novo."
     return f"Salvei o {mic['nome']}. Ele vale quando o modo voz abrir."

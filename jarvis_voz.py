@@ -327,6 +327,13 @@ def main(hud=None):
     def ouvir_nome(audio):
         texto = transcritor.transcrever_rapido(audio)
         achou, resto = separar_nome(texto) if texto else (False, "")
+        if achou and len(resto.split()) >= 2:
+            # O pedido veio junto ("Jarvis, abre o CS2"): a passada rápida só serve para achar o nome.
+            # Transcreve de novo com a versão caprichada, que erra bem menos nomes de jogos e programas.
+            completo = transcritor.transcrever(audio)
+            achou_de_novo, resto_bom = separar_nome(completo) if completo else (False, "")
+            if achou_de_novo and resto_bom:
+                resto = resto_bom
         if achou and not voz_do_dono(audio):
             return False, ""
         return achou, resto
