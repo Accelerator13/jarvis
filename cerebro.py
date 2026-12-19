@@ -78,11 +78,23 @@ def alvo_de_abrir(texto):
     return alvo
 
 
+def sem_pensamento(texto):
+    """O Qwen3 às vezes 'pensa em voz alta' mesmo com think=False: tira o <think>...</think>
+    e, se sobrou só o fechamento, tudo o que veio antes dele."""
+    texto = re.sub(r"<think>.*?</think>", "", texto or "", flags=re.DOTALL)
+    if "</think>" in texto:
+        texto = texto.rsplit("</think>", 1)[1]
+    return texto.replace("<think>", "").strip()
+
+
+PEDE_ESCRITA = re.compile(r"\b(escrev\w*|digit\w*|respond\w*|redig\w*|cola\w*|mensagem|e ?mail|texto)\b")
+
+
 def chamadas_no_texto(texto):
     """O Qwen3 às vezes escreve a chamada de ferramenta como TEXTO em vez de chamar de verdade:
     '{"name": "clima", "arguments": {...}}' (às vezes dentro de <tool_call> ou ```json).
     Devolve [(nome, argumentos)] se o texto for só isso; senão, lista vazia."""
-    bruto = (texto or "").strip()
+    bruto = sem_pensamento(texto)
     bruto = re.sub(r"</?tool_call>", "", bruto)
     bruto = re.sub(r"^```(?:json)?|```$", "", bruto.strip()).strip()
     if not bruto.startswith(("{", "[")):
@@ -278,6 +290,7 @@ class Cerebro:
             return resposta
 
         self.historico.append({"role": "user", "content": texto})
+        feitas = {}  # ações já executadas neste pedido -> resultado
 
         for _ in range(8):  # limite de rodadas de ferramentas por pedido
             resposta = ollama.chat(
@@ -288,6 +301,8 @@ class Cerebro:
                 options={"temperature": 0.3},
             )
             mensagem = resposta.message
+            if mensagem.content:
+                mensagem.content = sem_pensamento(mensagem.content)
 
             if mensagem.tool_calls:
                 chamadas = [(c.function.name, dict(c.function.arguments or {})) for c in mensagem.tool_calls]
@@ -317,14 +332,27 @@ class Cerebro:
                         saida = "Aguardando confirmação do usuário. A ação ainda NÃO foi executada."
                     else:
                         saida = descricao  # nada a fazer (ex.: pasta já organizada)
+                elif nome == "digitar_texto" and not PEDE_ESCRITA.search(_normalizar(texto)):
+                    # a IA às vezes "escreve" o próprio pedido (ex.: digitar "Abrir o navegador")
+                    saida = ("Erro: o usuário não pediu para escrever um texto. Use a ferramenta certa "
+                             "para o pedido ou responda em palavras.")
+                elif (nome, json.dumps(args, sort_keys=True, ensure_ascii=False)) in feitas:
+                    # a mesma ação de novo no mesmo pedido: não repete, já responde com o resultado
+                    repetida = feitas[(nome, json.dumps(args, sort_keys=True, ensure_ascii=False))]
+                    self.historico.append({"role": "tool", "content": repetida, "tool_name": nome})
+                    self.historico.append({"role": "assistant", "content": repetida})
+                    return repetida
                 else:
                     saida = self._executar(nome, args)
+                    feitas[(nome, json.dumps(args, sort_keys=True, ensure_ascii=False))] = saida
                 self.historico.append({"role": "tool", "content": saida, "tool_name": nome})
 
             if pergunta:
                 self.historico.append({"role": "assistant", "content": pergunta})
                 return pergunta
 
+        if feitas:  # fez alguma coisa mas não fechou a resposta: conta o que fez
+            return " ".join(dict.fromkeys(feitas.values()))
         return "Desculpe, me enrolei nesse pedido. Pode repetir de outro jeito?"
 
     def limpar(self):

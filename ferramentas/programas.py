@@ -154,6 +154,11 @@ def encontrar_certeiro(pedido):
         return None
     if alvo in SISTEMA:
         return (pedido, SISTEMA[alvo])
+    if alvo in ("navegador", "browser", "internet"):  # abre o primeiro navegador instalado
+        indice = _obter_indice()
+        for opcao in NAVEGADORES:
+            if _normalizar(opcao) in indice:
+                return indice[_normalizar(opcao)]
     for recarregar in (False, True):
         indice = _obter_indice(recarregar)
         if alvo in indice:

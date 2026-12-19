@@ -88,7 +88,8 @@ def _colar():
     "Escreve um texto onde o cursor do usuário estava (no programa que ele usava antes de falar com o "
     "Jarvis): mensagens, e-mails, respostas, códigos. Passe o TEXTO FINAL e completo, pronto para "
     "colar, sem explicações nem aspas em volta. Nunca envia: o usuário confere e aperta Enter. "
-    "Use para 'escreve...', 'digita...', 'responde dizendo que...'.",
+    "Use para 'escreve...', 'digita...', 'responde dizendo que...'. NUNCA use para comandos como "
+    "'abrir o navegador', 'fechar', 'tocar': para isso existem outras ferramentas.",
     {"texto": {"type": "string", "description": "O texto final, exatamente como deve aparecer"}},
     ["texto"],
 )

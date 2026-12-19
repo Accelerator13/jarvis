@@ -133,3 +133,57 @@ def test_confirmacao_entende_variacoes():
     assert cerebro.resposta_de_confirmacao("pode") is True
     assert cerebro.resposta_de_confirmacao("não") is False
     assert cerebro.resposta_de_confirmacao("que horas são?") is None
+
+
+# ---------------------------------------------------------------- respostas tortas da IA
+
+def _chamada(nome, argumentos):
+    return type("C", (), {"function": type("F", (), {"name": nome, "arguments": argumentos})})
+
+
+@pytest.mark.parametrize("bruto, limpo", [
+    ("Okay, the user wants X. Let me think. </think> Claro, senhor.", "Claro, senhor."),
+    ("<think>hmm</think>\nPronto.", "Pronto."),
+    ("Resposta normal.", "Resposta normal."),
+])
+def test_tira_o_pensamento_vazado(bruto, limpo):
+    assert cerebro.sem_pensamento(bruto) == limpo
+
+
+def test_resposta_sem_o_pensamento(ia):
+    ia.respostas = [Mensagem("Okay, the user said hi. I should greet. </think> Olá, senhor!")]
+    assert cerebro.Cerebro().perguntar("oi tudo bem") == "Olá, senhor!"
+
+
+def test_nao_digita_o_proprio_pedido(ia, troca_ferramenta):
+    """'Abrir o navegador' virou digitar_texto('Abrir o navegador'): agora é recusado."""
+    digitar = troca_ferramenta("digitar_texto")
+    ia.respostas = [Mensagem(tool_calls=[_chamada("digitar_texto", {"texto": "Abrir o navegador"})]),
+                    Mensagem("Não consegui abrir.")]
+    cerebro.Cerebro().perguntar("hmm o navegador sabe")
+    assert digitar == []
+
+
+def test_digita_quando_pede_para_escrever(ia, troca_ferramenta):
+    digitar = troca_ferramenta("digitar_texto", "Colei o texto.")
+    ia.respostas = [Mensagem(tool_calls=[_chamada("digitar_texto", {"texto": "Chego às 8"})]),
+                    Mensagem("Pronto.")]
+    cerebro.Cerebro().perguntar("escreve que eu chego às 8")
+    assert digitar == [("digitar_texto", {"texto": "Chego às 8"})]
+
+
+def test_nao_repete_a_mesma_acao_no_mesmo_pedido(ia, troca_ferramenta):
+    foco = troca_ferramenta("modo_foco", "Modo foco por 50 minutos.")
+    chamada = _chamada("modo_foco", {"minutos": 50})
+    ia.respostas = [Mensagem(tool_calls=[chamada]), Mensagem(tool_calls=[chamada])]
+    resposta = cerebro.Cerebro().perguntar("ativa o modo foco")
+    assert foco == [("modo_foco", {"minutos": 50})]
+    assert resposta == "Modo foco por 50 minutos."
+
+
+def test_abrir_o_navegador_vai_direto(monkeypatch):
+    from ferramentas import programas
+
+    monkeypatch.setattr(programas, "_obter_indice", lambda recarregar=False: {"brave": ("Brave", "b.lnk")})
+    assert programas.encontrar_certeiro("navegador") == ("Brave", "b.lnk")
+    assert cerebro.alvo_de_abrir("Abrir o navegador.") == "navegador"

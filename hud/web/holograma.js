@@ -200,12 +200,16 @@ function atualizarMedidor(m, corBase) {
   if (chave !== m.chave) { m.chave = chave; desenharTexto(m, `#${c.getHexString()}`); }
 }
 
-function posicionarPainel(emPe) {
-  const lista = Object.values(medidores);
-  lista.forEach((m, i) => {
-    if (emPe) m.grupo.position.set((i - 1) * 1.75, -3.35, 0.4);           // celular: fileira embaixo
-    else m.grupo.position.set(i === 1 ? 0 : (i === 0 ? -3.55 : 3.55), i === 1 ? -2.75 : 0.55, 0.4); // PC: dos lados e embaixo
-    m.grupo.scale.setScalar(emPe ? 0.78 : 0.82);
+function posicionarPainel() {
+  // Fileira em cima do reator: embaixo fica o texto da resposta, então os medidores não podem ir lá.
+  const dist = camera.position.z - 0.4;
+  const meiaAltura = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * dist;
+  const meiaLargura = meiaAltura * camera.aspect;
+  const escala = Math.min(0.72, meiaLargura / 3.6);
+  const passo = Math.min(1.9, meiaLargura * 0.62);
+  Object.values(medidores).forEach((m, i) => {
+    m.grupo.position.set((i - 1) * passo, meiaAltura - 0.95 * escala + 0.9 * 0.15, 0.4);
+    m.grupo.scale.setScalar(escala);
   });
 }
 
@@ -232,7 +236,7 @@ function ajustar() {
   camera.aspect = w / h;
   camera.position.z = w < h ? 9.5 : 7.2; // celular em pé: afasta um pouco
   camera.updateProjectionMatrix();
-  posicionarPainel(w < h);
+  posicionarPainel();
   painelCabe = w >= 480; // no celular os medidores já aparecem no painel "Sistema"
 }
 window.addEventListener("resize", ajustar);
