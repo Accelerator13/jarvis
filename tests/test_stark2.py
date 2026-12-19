@@ -165,3 +165,60 @@ def test_inicializacao_aponta_programa_novo(estado, monkeypatch):
 ])
 def test_atalhos_novos(frase, esperado):
     assert cerebro.atalho_direto(frase) == esperado
+
+
+# ---------------------------------------------------------------- correções do teste real (19/12, 00:28-00:43)
+
+def test_musica_abre_no_app_do_youtube_music():
+    from ferramentas import musica
+
+    indice = {"youtube music": ("YouTube Music", r"C:\\Users\\x\\Start Menu\\Chrome Apps\\YouTube Music.lnk")}
+    atalho = lambda caminho: (r"C:\\Program Files\\Google\\Chrome\\Application\\chrome_proxy.exe",  # noqa: E731
+                              "--profile-directory=Default --app-id=cinhimbnkkaeohfgghhklpknlkffjgod")
+    comando = musica.app_youtube_music(indice, atalho)
+    assert comando[0].endswith("chrome_proxy.exe") and "--app-id=cinhimbnkkaeohfgghhklpknlkffjgod" in comando
+    assert musica.app_youtube_music({}, atalho) is None  # sem o app: navegador
+    sem_app = lambda caminho: (r"C:\\Programs\\YouTube Music\\YouTube Music.exe", "")  # noqa: E731
+    assert musica.app_youtube_music(indice, sem_app) is None
+
+
+@pytest.mark.parametrize("frase, esperado", [
+    ("Minha música de entrada é Back in Black", "Back in Black"),
+    ("música de entrada: Back in Black, AC/DC", None),
+    ("minha música de entrada vai ser Thunderstruck", "Thunderstruck"),
+    ("quando eu chegar em casa toca Back in Black", "Back in Black"),
+    ("Minha música", None),
+])
+def test_entende_musica_de_entrada(frase, esperado):
+    assert cerebro.pedido_de_musica_de_entrada(frase) == esperado
+
+
+@pytest.mark.parametrize("frase, esperado", [
+    ("Modo holograma.", ("modo_holograma", {"ligar": True})),
+    ("Holograma.", ("modo_holograma", {"ligar": True})),
+    ("desliga o holograma", ("modo_holograma", {"ligar": False})),
+    ("volta pro reator normal", ("modo_holograma", {"ligar": False})),
+])
+def test_holograma_direto(frase, esperado):
+    assert cerebro.atalho_direto(frase) == esperado
+
+
+@pytest.mark.parametrize("ouvido", ["Satologram.", "Sato holograma", "solta holograma"])
+def test_corrige_solta_o_holograma(ouvido):
+    assert cerebro.atalho_direto(cerebro.corrigir_transcricao(ouvido)) == ("holograma_com_a_mao", {"ligar": False})
+
+
+def test_ia_que_diz_que_fez_sem_fazer_e_cobrada(ia, troca_ferramenta):
+    from tests.conftest import Mensagem
+
+    humor = troca_ferramenta("ajustar_humor", "Humor no nível 2.")
+    chamada = type("C", (), {"function": type("F", (), {"name": "ajustar_humor", "arguments": {"nivel": 2}})})
+    ia.respostas = [Mensagem("Pronto, senhor. Ajustei o humor para o nível 2."),
+                    Mensagem(tool_calls=[chamada]), Mensagem("Humor no nível 2, senhor.")]
+    assert cerebro.Cerebro().perguntar("deixa o humor mais irônico") == "Humor no nível 2, senhor."
+    assert humor == [("ajustar_humor", {"nivel": 2})]
+
+
+@pytest.mark.parametrize("estado, esperado", [(397568, (True, True)), (393472, (False, True)), (397584, (True, False))])
+def test_estado_do_antivirus(estado, esperado):
+    assert stark.estado_do_antivirus(estado) == esperado

@@ -24,7 +24,8 @@ ALUCINACOES = re.compile(
 )
 
 DICA = ("Jarvis, abre o Discord, Spotify, Valorant, Counter-Strike 2, CS2, League of Legends, LoL, "
-        "YouTube, Brave, navegador. Modo gestos, modo foco, protocolo noite, Friday. Volume, lembrete, "
+        "YouTube, Brave, navegador. Modo gestos, modo foco, holograma, solta o holograma, protocolo noite, Friday. "
+        "Volume, lembrete, "
         "minutos, clima, status do PC, desliga o PC, sim, não, cancela.")
 
 

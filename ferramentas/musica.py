@@ -27,7 +27,58 @@ def _artistas(item):
     return ", ".join(a["name"] for a in item.get("artists") or [] if a.get("name"))
 
 
+_app = {"lido": False, "comando": None}
+
+
+def _ler_atalho(caminho):
+    """Destino e argumentos de um atalho .lnk do Windows."""
+    import subprocess
+
+    comando = (f"$a = (New-Object -ComObject WScript.Shell).CreateShortcut('{caminho}'); "
+               "$a.TargetPath; $a.Arguments")
+    saida = subprocess.run(["powershell", "-NoProfile", "-Command", comando], capture_output=True, text=True,
+                           timeout=10, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout
+    linhas = saida.splitlines() + ["", ""]
+    return linhas[0].strip(), linhas[1].strip()
+
+
+def app_youtube_music(indice=None, ler_atalho=None):
+    """Se o YouTube Music estiver instalado como app (atalho de app do Chrome, Edge ou Brave),
+    devolve o comando para abrir uma música direto nele. Senão None (abre no navegador)."""
+    import os
+    import shlex
+
+    if os.getenv("JARVIS_MUSICA_NAVEGADOR", "0") == "1":
+        return None
+    if indice is None:
+        from .programas import _obter_indice
+
+        indice = _obter_indice()
+    achado = indice.get("youtube music")
+    if not achado or not str(achado[1]).lower().endswith(".lnk"):
+        return None
+    destino, argumentos = (ler_atalho or _ler_atalho)(achado[1])
+    if "--app-id=" not in argumentos or not destino:
+        return None
+    return [destino] + shlex.split(argumentos, posix=False)
+
+
 def _abrir(url):
+    """Abre no app do YouTube Music, se ele estiver instalado como app; senão no navegador."""
+    import subprocess
+
+    if not _app["lido"]:
+        try:
+            _app["comando"] = app_youtube_music()
+        except Exception:
+            _app["comando"] = None
+        _app["lido"] = True
+    if _app["comando"]:
+        try:
+            subprocess.Popen(_app["comando"] + [f"--app-launch-url-for-shortcuts-menu-item={url}"])
+            return
+        except OSError:
+            pass
     webbrowser.open(url)
 
 

@@ -190,10 +190,26 @@ ATALHOS = [
     (re.compile(r"^(?:para|parar|desliga|desligar|encerra|encerrar)\s+(?:o |a )?(?:house party|festa das luzes|"
                 r"luzes da festa)$"),
      "festa_de_luzes", {"ligar": False}),
+    (re.compile(r"^(?:liga|ligar|ativa|ativar|entra|entrar|abre|abrir|mostra)?\s*(?:o )?(?:modo )?holograma(?: 3d)?$|"
+                r"^(?:liga|ativa)\s+o 3d$"),
+     "modo_holograma", {"ligar": True}),
+    (re.compile(r"^(?:desliga|desligar|desativa|desativar|sai|sair|fecha|fechar)\s+(?:do |o )?(?:modo )?holograma$|"
+                r"^volta (?:pro|para o) reator(?: normal)?$"),
+     "modo_holograma", {"ligar": False}),
     (re.compile(r"^(?:status de seguranca|sistemas de defesa|status dos sistemas de defesa|"
                 r"(?:o )?meu pc (?:esta|ta) seguro)$"),
      "status_de_seguranca", {}),
 ]
+
+
+def pedido_de_musica_de_entrada(texto):
+    """'minha música de entrada é Back in Black' -> 'Back in Black' (senão None)."""
+    t = " ".join((texto or "").replace(",", " ").split()).strip(" .!")
+    m = re.match(r"(?i)^(?:jarvis\s+)?(?:a\s+)?(?:minha\s+)?m[uú]sica de entrada\s+(?:(?:é|e|eh|vai ser|será|sera)\s+)?"
+                 r"(?:a\s+|o\s+)?(.{2,80})$", t)
+    if not m:
+        m = re.match(r"(?i)^(?:jarvis\s+)?quando eu chegar(?: em casa)?\s+toca\s+(?:a\s+|o\s+)?(.{2,80})$", t)
+    return m.group(1).strip() if m else None
 
 
 def atalho_direto(texto):
@@ -220,6 +236,7 @@ CORRECOES = [
     (re.compile(r"(?i)\b(?:a\s+)?brick\s+(?:o\s+)?(?:auto|counter)[- ]?strike\w*"), "abre o counter-strike"),
     (re.compile(r"(?i)\bauto[- ]strike\b"), "counter-strike"),
     (re.compile(r"(?i)\b(retornar|retorna|volta|voltar|chama|chamar)\s+(?:ao|o|pro|para o)\s+jair\b"), r"\1 o jarvis"),
+    (re.compile(r"(?i)^\W*(?:sato|solta|solto|salta)\s*-?\s*(?:o\s*)?(?:holo|lo)?gram[ao]?\W*$"), "solta o holograma"),
 ]
 
 
@@ -233,6 +250,11 @@ def corrigir_transcricao(texto):
 NAO_TEM_COMO = re.compile(r"\b(nao (esta|estao|esta mais|tenho|tem|consigo|posso|existe|ha)\b.{0,40}"
                           r"\b(disponive\w*|ferramenta\w*|funcao|funcoes|funcionalidade\w*|acesso|como)|"
                           r"nao (tenho|tem|ha) (uma |nenhuma )?(ferramenta|funcao|opcao))")
+
+
+# "Pronto, senhor. Defini/ativei/liguei..." — frases de quem diz que executou uma ação
+DISSE_QUE_FEZ = re.compile(r"\b(defini|definida|definido|ativei|ativado|ativada|liguei|desliguei|configurei|"
+                           r"ajustei|salvei|coloquei|abri|toquei|mandei|enviei|esta (agora )?(ligad|ativad|definid)\w*)\b")
 
 
 def chamadas_no_texto(texto):
@@ -528,6 +550,12 @@ class Cerebro:
             self.historico += [{"role": "user", "content": texto}, {"role": "assistant", "content": saida}]
             return saida
 
+        entrada = pedido_de_musica_de_entrada(texto)
+        if entrada:  # "minha música de entrada é Back in Black"
+            saida = self._executar("definir_musica_de_entrada", {"musica": entrada})
+            self.historico += [{"role": "user", "content": texto}, {"role": "assistant", "content": saida}]
+            return saida
+
         direto = atalho_direto(texto)
         if direto:  # diagnóstico, relatório, modo combate, vigilância, holograma com a mão
             saida = self._executar(*direto)
@@ -583,6 +611,7 @@ class Cerebro:
         extras = ("registrar_nota_entrevista", "encerrar_treino") if treinos.ativo() else ()
         nomes = selecao.escolher(texto, recentes=self._recentes, extras=extras)
         todas = False
+        avisou_sem_acao = False
         inicio_ia = time.monotonic()
 
         for _ in range(8):  # limite de rodadas de ferramentas por pedido
@@ -608,6 +637,15 @@ class Cerebro:
                         # disse que não tem como: talvez a ferramenta certa não estava entre as escolhidas
                         logging.info("SEM A FERRAMENTA CERTA? tentando com todas: %s", (mensagem.content or "")[:120])
                         todas = True
+                        continue
+                    if not feitas and not avisou_sem_acao and DISSE_QUE_FEZ.search(_normalizar(mensagem.content)):
+                        # disse "pronto, defini/ativei..." sem chamar nada: a IA local às vezes inventa
+                        logging.info("DISSE QUE FEZ SEM FAZER: %s", (mensagem.content or "")[:120])
+                        avisou_sem_acao = True
+                        self.historico.append(mensagem)
+                        self.historico.append({"role": "user", "content": (
+                            "(Aviso do sistema: você disse que fez algo, mas não chamou nenhuma ferramenta, então "
+                            "nada aconteceu. Chame agora a ferramenta certa ou diga em uma frase que não conseguiu.)")})
                         continue
                     self.historico.append(mensagem)
                     logging.info("RESPOSTA em %.1fs (%d ferramentas): %s", time.monotonic() - inicio_ia,

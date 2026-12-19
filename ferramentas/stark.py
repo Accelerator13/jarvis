@@ -296,9 +296,16 @@ def _item(nome, estado, detalhe, valor=None):
 def _antivirus():
     bruto = _powershell("Get-MpComputerStatus | Select-Object AntivirusEnabled,RealTimeProtectionEnabled,"
                         "AntivirusSignatureAge,QuickScanAge | ConvertTo-Json")
-    d = json.loads(bruto or "{}")
+    try:
+        d = json.loads(bruto or "{}")
+    except ValueError:
+        d = {}
+    if not d or not d.get("AntivirusEnabled"):
+        outro = _antivirus_da_central()  # outro antivírus (Avast, Kaspersky...) ou Defender desativado por ele
+        if outro:
+            return outro
     if not d:
-        return _item("Antivírus", "atencao", "não consegui ler o Windows Defender (outro antivírus?)")
+        return _item("Antivírus", "atencao", "não consegui ler o antivírus")
     if not d.get("AntivirusEnabled") or not d.get("RealTimeProtectionEnabled"):
         return _item("Antivírus", "falha", "proteção em tempo real DESLIGADA")
     idade = d.get("AntivirusSignatureAge") or 0
@@ -308,6 +315,35 @@ def _antivirus():
     if varredura is not None:
         detalhe += f"; última verificação há {varredura} dia(s)"
     return _item("Antivírus", estado, detalhe)
+
+
+def estado_do_antivirus(product_state):
+    """productState da Central de Segurança do Windows -> (ligado, atualizado)."""
+    estado = int(product_state)
+    return ((estado >> 12) & 0xF) in (1, 3), ((estado >> 4) & 0xF) == 0
+
+
+def _antivirus_da_central():
+    bruto = _powershell("Get-CimInstance -Namespace root/SecurityCenter2 -ClassName AntiVirusProduct | "
+                        "Select-Object displayName,productState | ConvertTo-Json")
+    try:
+        produtos = json.loads(bruto or "[]")
+    except ValueError:
+        return None
+    produtos = produtos if isinstance(produtos, list) else [produtos]
+    ativos = []
+    for p in produtos:
+        try:
+            ligado, atualizado = estado_do_antivirus(p.get("productState", 0))
+        except (TypeError, ValueError):
+            continue
+        if ligado:
+            ativos.append((p.get("displayName", "antivírus"), atualizado))
+    if not ativos:
+        return _item("Antivírus", "falha", "nenhum antivírus ativo encontrado") if produtos else None
+    nome, atualizado = ativos[0]
+    return _item("Antivírus", "ok" if atualizado else "atencao",
+                 f"{nome} ativo" + ("" if atualizado else ", mas desatualizado"))
 
 
 def _firewall():
