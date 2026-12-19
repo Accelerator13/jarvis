@@ -111,9 +111,9 @@ def _compatibilidade(texto_vaga, cv):
 # ---------------------------------------------------------------- vagas
 
 def _cidade():
-    from config import CIDADE_PADRAO
+    from .info import cidade_padrao
 
-    return os.getenv("JARVIS_VAGAS_CIDADE", "").strip() or CIDADE_PADRAO
+    return os.getenv("JARVIS_VAGAS_CIDADE", "").strip() or cidade_padrao()
 
 
 def _gupy(termo, limite=60):

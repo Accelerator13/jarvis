@@ -137,8 +137,14 @@ $ArquivoEnv = Join-Path $Pasta ".env"
 if (-not (Test-Path $ArquivoEnv)) {
     $nome = Read-Host "Como o Jarvis deve te chamar? (Enter = senhor)"
     if (-not $nome) { $nome = "senhor" }
-    $cidade = Read-Host "Sua cidade, para o clima (Enter = São Paulo)"
-    if (-not $cidade) { $cidade = "São Paulo" }
+    # Sugere a cidade pela internet (aproximada); o usuário confirma com Enter ou digita outra
+    $sugestao = "São Paulo"
+    try {
+        $local = Invoke-RestMethod "http://ip-api.com/json/?lang=pt-BR&fields=status,city" -TimeoutSec 5
+        if ($local.status -eq "success" -and $local.city) { $sugestao = $local.city }
+    } catch { }
+    $cidade = Read-Host "Sua cidade, para o clima (Enter = $sugestao)"
+    if (-not $cidade) { $cidade = $sugestao }
     $linhas = Get-Content (Join-Path $Pasta ".env.example") -Encoding UTF8 | ForEach-Object {
         if ($_ -match "^JARVIS_USUARIO=") { "JARVIS_USUARIO=$nome" }
         elseif ($_ -match "^JARVIS_CIDADE=") { "JARVIS_CIDADE=$cidade" }

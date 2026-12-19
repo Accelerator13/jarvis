@@ -8,8 +8,32 @@ from datetime import datetime
 import psutil
 import requests
 
-from config import CIDADE_PADRAO
+import os
+from pathlib import Path
+
+import config
 from .registro import ferramenta
+
+ARQ_ENV = Path(__file__).resolve().parent.parent / ".env"
+
+
+def cidade_padrao():
+    return os.getenv("JARVIS_CIDADE", "").strip() or config.CIDADE_PADRAO
+
+
+def gravar_no_env(chave, valor, arquivo=None):
+    """Troca (ou acrescenta) uma linha CHAVE=valor no .env, sem mexer no resto."""
+    arquivo = Path(arquivo or ARQ_ENV)
+    linhas = arquivo.read_text(encoding="utf-8").splitlines() if arquivo.exists() else []
+    nova = f"{chave}={valor}"
+    for i, linha in enumerate(linhas):
+        if linha.strip().startswith(f"{chave}="):
+            linhas[i] = nova
+            break
+    else:
+        linhas.append(nova)
+    arquivo.write_text("\n".join(linhas) + "\n", encoding="utf-8")
+    os.environ[chave] = valor
 
 DIAS = ["segunda", "terça", "quarta", "quinta", "sexta", "sábado", "domingo"]
 CODIGOS_CLIMA = {
@@ -18,6 +42,24 @@ CODIGOS_CLIMA = {
     61: "chuva fraca", 63: "chuva", 65: "chuva forte", 80: "pancadas de chuva",
     81: "pancadas de chuva", 82: "temporal", 95: "trovoadas", 96: "trovoadas com granizo",
 }
+
+
+@ferramenta(
+    "Muda a cidade padrão do usuário (usada no clima, no bom dia e na busca de vagas) e salva. "
+    "Use para 'minha cidade é Uberlândia', 'eu moro em Uberlândia', 'o clima está na cidade errada'.",
+    {"cidade": {"type": "string", "description": "Nome da cidade, ex.: Uberlândia"}},
+    ["cidade"],
+)
+def definir_cidade(cidade):
+    cidade = " ".join(str(cidade or "").split()).strip(" .,")
+    if not cidade:
+        return "Qual é a sua cidade?"
+    resultado = clima(cidade)
+    if resultado.startswith("Não encontrei"):
+        return resultado + " Tente o nome com o estado, por exemplo 'Uberlândia, MG'."
+    gravar_no_env("JARVIS_CIDADE", cidade)
+    config.CIDADE_PADRAO = cidade
+    return f"Pronto, sua cidade agora é {cidade}. {resultado}"
 
 
 @ferramenta("Informa a data e a hora atuais.")
@@ -32,7 +74,7 @@ def hora_e_data():
     {"cidade": {"type": "string", "description": "Nome da cidade. Se omitido, usa a cidade padrão."}},
 )
 def clima(cidade=None):
-    cidade = (cidade or CIDADE_PADRAO).strip()
+    cidade = (cidade or cidade_padrao()).strip()
     # "Uberlândia - MG" ou "Uberlândia, MG" -> tenta também só "Uberlândia"
     tentativas = [cidade, re.split(r"\s*[-,/]\s*", cidade)[0]]
     lugar = None

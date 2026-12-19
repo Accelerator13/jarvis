@@ -203,3 +203,54 @@ def test_modo_gestos_sem_chamar_a_ia(ia, troca_ferramenta):
     chamadas = troca_ferramenta("controle_por_gestos", "Gestos ligados.")
     assert cerebro.Cerebro().perguntar("Modo Gestos.") == "Gestos ligados."
     assert chamadas == [("controle_por_gestos", {"ligar": True})] and ia.pedidos == []
+
+
+@pytest.mark.parametrize("frase, acao, esperado", [
+    ("Desliga.", "desligar_pc", True), ("Jarvis, pode desligar", "desligar_pc", True),
+    ("desliga o pc", "desligar_pc", True), ("reinicia", "desligar_pc", True),
+    ("certo", None, True), ("fechou", None, True), ("aham", None, True),
+    ("não", "desligar_pc", False), ("para com isso", None, False), ("espera", None, False),
+    ("desliga a luz da sala e toca música", "desligar_pc", None),
+    ("que horas são", "desligar_pc", None), ("desliga", "organizar_pasta", None),
+    ("pode ir para a próxima música", None, None), ("pode tocar música", "desligar_pc", None),
+    ("sim, pode desligar o computador agora", "desligar_pc", True), ("manda ver", None, True),
+])
+def test_confirmacao_mais_tolerante(frase, acao, esperado):
+    assert cerebro.resposta_de_confirmacao(frase, acao) is esperado
+
+
+def test_repetir_o_pedido_confirma_o_desligamento(ia, troca_ferramenta):
+    desligar = troca_ferramenta("desligar_pc", "Desligando em 1 minuto.")
+    jarvis = cerebro.Cerebro()
+    assert jarvis.perguntar("desliga o computador").endswith("Confirma?")
+    assert jarvis.perguntar("Desliga!").startswith("Feito.")
+    assert desligar == [("desligar_pc", {"acao": "desligar", "minutos": 1})]
+
+
+@pytest.mark.parametrize("frase, esperado", [
+    ("Minha cidade é Uberlândia.", "Uberlândia"), ("eu moro em Uberlândia, MG", "Uberlândia  MG"),
+    ("Jarvis, eu moro em São Paulo", "São Paulo"), ("qual a minha cidade?", None), ("moro", None),
+])
+def test_entende_a_cidade(frase, esperado):
+    resultado = cerebro.pedido_de_cidade(frase)
+    assert (resultado and " ".join(resultado.split())) == (esperado and " ".join(esperado.split()))
+
+
+def test_definir_cidade_grava_no_env(tmp_path, monkeypatch):
+    from ferramentas import info
+
+    monkeypatch.setattr(info, "ARQ_ENV", tmp_path / ".env")
+    (tmp_path / ".env").write_text("JARVIS_USUARIO=senhor\nJARVIS_CIDADE=São Paulo\n", encoding="utf-8")
+    monkeypatch.setattr(info, "clima", lambda cidade=None: f"{cidade}: 25°C.")
+    monkeypatch.delenv("JARVIS_CIDADE", raising=False)
+    texto = info.definir_cidade("Uberlândia")
+    assert "Uberlândia" in texto
+    conteudo = (tmp_path / ".env").read_text(encoding="utf-8")
+    assert "JARVIS_CIDADE=Uberlândia" in conteudo and "São Paulo" not in conteudo and "JARVIS_USUARIO=senhor" in conteudo
+    assert info.cidade_padrao() == "Uberlândia"
+    monkeypatch.delenv("JARVIS_CIDADE", raising=False)
+
+
+@pytest.mark.parametrize("frase", ["Jarvis, acabei de chegar em casa", "tô chegando em casa"])
+def test_mais_jeitos_de_chegar(frase):
+    assert cerebro.pedido_de_chegada(frase) is True

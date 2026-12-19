@@ -200,8 +200,6 @@ def _laco():
                     _avisar(ao_chegar, saudacao(minutos, NOME_USUARIO, time.localtime().tm_hour))
 
             if reconhecedor is not None:
-                import mediapipe as mp
-
                 rgb = cv2.cvtColor(quadro, cv2.COLOR_BGR2RGB)
                 imagem = mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb)
                 resultado = reconhecedor.recognize_for_video(imagem, int((agora - inicio) * 1000))

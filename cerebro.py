@@ -25,9 +25,12 @@ logging.basicConfig(
 )
 logging.getLogger("httpx").setLevel(logging.WARNING)  # tira o barulho do log
 
-AFIRMATIVOS = ("sim", "confirmo", "confirma", "confirmado", "pode", "manda", "faz", "faca", "ok",
-               "okay", "beleza", "isso", "claro", "positivo", "autorizo", "vai", "bora", "yes", "s")
-NEGATIVOS = ("nao", "cancela", "cancelar", "deixa", "esquece", "negativo", "para", "pare", "no")
+AFIRMATIVOS = ("sim", "confirmo", "confirma", "confirmar", "confirmado", "pode", "manda", "faz", "faca",
+               "ok", "okay", "beleza", "isso", "claro", "positivo", "afirmativo", "autorizo", "vai", "bora",
+               "yes", "s", "certo", "fechou", "fechado", "uhum", "aham", "exato", "perfeito", "executa",
+               "segue", "prossiga", "prossegue", "continua", "quero")
+NEGATIVOS = ("nao", "cancela", "cancelar", "cancelado", "deixa", "esquece", "negativo", "pare", "parar",
+             "no", "nunca", "espera", "aguarda")
 
 
 def _normalizar(texto):
@@ -36,14 +39,43 @@ def _normalizar(texto):
     return " ".join("".join(c if c.isalnum() else " " for c in texto).split())
 
 
-def resposta_de_confirmacao(texto):
-    """'sim' -> True, 'não' -> False, qualquer outra coisa -> None (é um pedido novo)."""
-    palavras = [p for p in _normalizar(texto).split() if p not in ("jarvis", "friday")]
+# Verbos que, repetidos logo depois do "Confirma?", também valem como "sim"
+# (ex.: "Vou desligar o PC... Confirma?" -> "Desliga!").
+VERBOS_DA_ACAO = {
+    "desligar_pc": ("desliga", "desligar", "desligue", "reinicia", "reiniciar", "reinicie", "suspende",
+                    "suspender", "hiberna", "hibernar"),
+    "organizar_pasta": ("organiza", "organizar", "organize"),
+    "desfazer_organizacao": ("desfaz", "desfazer", "desfaca"),
+    "executar_protocolo": ("ativa", "ativar", "ative", "executa", "roda", "rodar", "liga", "manda"),
+    "criar_evento": ("marca", "marcar", "agenda", "agendar", "cria", "criar"),
+    "atualizar_jarvis": ("atualiza", "atualizar", "atualize", "instala", "instalar"),
+    "apagar_anotacao": ("apaga", "apagar", "apague", "remove", "remover", "tira"),
+}
+
+
+ENCHIMENTO_CONFIRMACAO = ("o", "a", "os", "as", "pc", "computador", "agora", "mesmo", "ai", "ae", "la", "logo",
+                          "ja", "entao", "tudo", "bem", "ver", "com", "certeza", "pasta", "downloads",
+                          "arquivos", "evento", "protocolo", "isso", "pode", "sim", "e", "assim", "esse",
+                          "essa", "favor", "obrigado", "valeu")
+
+
+def resposta_de_confirmacao(texto, acao=None):
+    """'sim' -> True, 'não' -> False, qualquer outra coisa -> None (é um pedido novo).
+    Com a ação pendente, repetir o verbo dela ("desliga!") também confirma."""
+    palavras = [p for p in _normalizar(texto).split() if p not in ("jarvis", "friday", "senhor", "por", "favor")]
     if not palavras or len(palavras) > 6:
         return None
-    if any(p in NEGATIVOS for p in palavras):
+    if any(p in NEGATIVOS for p in palavras) or palavras[:2] == ["para", "com"] or palavras == ["para"]:
         return False
+    verbos = VERBOS_DA_ACAO.get(acao, ())
+    # Sobrou alguma palavra que não é "sim", enchimento ou o próprio verbo da ação? Então é outro pedido
+    # ("pode tocar música" não pode confirmar um desligamento).
+    outras = [p for p in palavras if p not in AFIRMATIVOS and p not in ENCHIMENTO_CONFIRMACAO and p not in verbos]
+    if outras:
+        return None
     if palavras[0] in AFIRMATIVOS or palavras[-1] in AFIRMATIVOS:
+        return True
+    if acao and any(p in verbos for p in palavras):
         return True
     return None
 
@@ -152,6 +184,14 @@ def pedido_de_gestos(texto):
     return None
 
 
+def pedido_de_cidade(texto):
+    """'minha cidade é Uberlândia' / 'eu moro em Uberlândia' -> 'Uberlândia' (senão None)."""
+    t = " ".join((texto or "").replace(",", " ").split()).strip(" .!")
+    m = re.match(r"(?i)^(?:jarvis\s+)?(?:a\s+)?(?:minha cidade (?:é|e|eh)|eu moro em|moro em|eu sou de|"
+                 r"muda a cidade para|muda minha cidade para|troca a cidade para)\s+(.{2,40})$", t)
+    return m.group(1).strip() if m else None
+
+
 def pedido_de_energia(texto):
     """'desliga o computador', 'reinicia o PC em 10 minutos' -> {'acao': ..., 'minutos': ...}."""
     t = _normalizar(texto)
@@ -188,10 +228,11 @@ def pedido_de_chegada(texto):
     """'Jarvis, estou em casa' / 'cheguei' / 'voltei' (frases curtas, para não pegar 'cheguei atrasado')."""
     t = _normalizar(texto)
     palavras = [p for p in t.split() if p not in ("jarvis", "friday")]
-    if len(palavras) > 5:
+    if len(palavras) > 7:
         return False
     return bool(re.search(r"\b(cheguei|voltei|(estou|to|ja estou|ja to) (em|de volta em|de volta a) casa|"
-                          r"to de volta|estou de volta|cheguei em casa)\b", " ".join(palavras))) and not re.search(
+                          r"to de volta|estou de volta|cheguei em casa|acabei de chegar|to chegando|"
+                          r"estou chegando|chegando em casa)\b", " ".join(palavras))) and not re.search(
         r"\b(atrasad|tarde|cedo|ontem|quando)\w*", " ".join(palavras))
 
 
@@ -240,8 +281,8 @@ class Cerebro:
 
     def _responder_confirmacao(self, texto):
         """Trata a resposta a um 'Confirma?'. Devolve None se não for uma resposta (pedido novo)."""
-        decisao = resposta_de_confirmacao(texto)
         nome, args, descricao = self.pendente
+        decisao = resposta_de_confirmacao(texto, nome)
         self.pendente = None
         if decisao is None:
             logging.info("CONFIRMAÇÃO ignorada (pedido novo): %s", descricao)
@@ -256,6 +297,7 @@ class Cerebro:
         return resposta
 
     def perguntar(self, texto):
+        logging.info("PEDIDO: %s", texto)
         if self.pendente:
             resposta = self._responder_confirmacao(texto)
             if resposta is not None:
@@ -290,6 +332,12 @@ class Cerebro:
                 self.pendente = ("executar_protocolo", {"nome": protocolo}, descricao)
             self.historico += [{"role": "user", "content": texto}, {"role": "assistant", "content": resposta}]
             return resposta
+
+        cidade = pedido_de_cidade(texto)
+        if cidade:  # "minha cidade é Uberlândia": salva direto
+            saida = self._executar("definir_cidade", {"cidade": cidade})
+            self.historico += [{"role": "user", "content": texto}, {"role": "assistant", "content": saida}]
+            return saida
 
         gestos = pedido_de_gestos(texto)
         if gestos is not None:  # "modo gestos": liga direto, sem depender da IA

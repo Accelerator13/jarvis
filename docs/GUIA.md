@@ -22,7 +22,8 @@ Ele instala em `%LOCALAPPDATA%\Programs\Jarvis`, sem pedir administrador, e roda
 1. instala o Python 3.12 pelo winget, se faltar;
 2. cria o `.venv` e instala as bibliotecas (sem placa NVIDIA, pula as bibliotecas CUDA e o Whisper roda no processador);
 3. instala o Ollama pelo winget, se faltar, e baixa o `qwen3:8b` e o `qwen3-vl:4b`;
-4. pergunta seu nome e sua cidade e cria o `.env`.
+4. pergunta seu nome e sua cidade (sugere a cidade pela internet; Enter aceita) e cria o `.env`.
+   Para trocar depois, é só dizer **"Jarvis, minha cidade é Uberlândia"** (ou "eu moro em ...").
 
 Deu algum erro no meio? Menu Iniciar → **J.A.R.V.I.S. (reparar instalação)** roda tudo de novo,
 pulando o que já está pronto. Ao desinstalar, ele apaga o `.venv`, mas mantém seus dados
