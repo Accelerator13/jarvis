@@ -292,12 +292,50 @@ if (noPC) {
       $("modal-celular").hidden = false;
     });
   }).catch(() => {});
+  prepararMicrofones();
   $("fechar-celular").addEventListener("click", () => ($("modal-celular").hidden = true));
   $("modal-celular").addEventListener("click", (e) => { if (e.target.id === "modal-celular") e.currentTarget.hidden = true; });
 } else {
   $("btn-falar").title = "Fazer o Jarvis ouvir pelo microfone do PC";
   $("comando").placeholder = "Digite ou dite";
   prepararApp();
+}
+
+/* ---------------- escolher o microfone (só no PC) ---------------- */
+function prepararMicrofones() {
+  const modal = $("modal-mic"), lista = $("lista-mic");
+  async function mostrar() {
+    modal.hidden = false;
+    lista.innerHTML = '<li class="modal-dica">Procurando microfones...</li>';
+    try {
+      const dados = await (await fetch("/microfones")).json();
+      if (!dados.microfones.length) {
+        lista.innerHTML = '<li class="modal-dica">Nenhum microfone encontrado.</li>';
+        return;
+      }
+      lista.innerHTML = "";
+      for (const m of dados.microfones) {
+        const item = document.createElement("li");
+        const botao = document.createElement("button");
+        botao.type = "button";
+        botao.setAttribute("aria-current", String(m.em_uso));
+        botao.innerHTML = `<span>${escapar(m.nome)}</span>${m.em_uso ? "<small>EM USO</small>" : ""}`;
+        botao.addEventListener("click", async () => {
+          modal.hidden = true;
+          await fetch("/comando", { method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ texto: `usa o microfone ${m.numero}` }) });
+        });
+        item.appendChild(botao);
+        lista.appendChild(item);
+      }
+    } catch {
+      lista.innerHTML = '<li class="modal-dica">Não consegui listar os microfones.</li>';
+    }
+  }
+  $("btn-mic").hidden = false;
+  $("btn-mic").addEventListener("click", mostrar);
+  $("fechar-mic").addEventListener("click", () => (modal.hidden = true));
+  modal.addEventListener("click", (e) => { if (e.target === modal) modal.hidden = true; });
 }
 
 /* ---------------- app no celular: instalar e receber avisos ---------------- */

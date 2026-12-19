@@ -23,7 +23,7 @@ def listar_microfones():
         if d["max_input_channels"] > 0:
             padrao = "  <- padrão" if i == sd.default.device[0] else ""
             print(f"  [{i}] {d['name']}{padrao}")
-    print("\nPara escolher um, coloque JARVIS_MICROFONE=<número> no arquivo .env")
+    print("\nPara escolher, diga 'Jarvis, usa o microfone do headset' ou coloque JARVIS_MICROFONE=<nome> no .env")
 
 
 class Ouvido:
@@ -62,6 +62,22 @@ class Ouvido:
                 self.fila.get_nowait()
             except queue.Empty:
                 break
+
+    def trocar_microfone(self, dispositivo):
+        """Troca o microfone na hora (None = padrão do Windows) e mede o ruído de novo."""
+        novo = sd.InputStream(
+            samplerate=TAXA, channels=1, dtype="int16", blocksize=BLOCO,
+            device=dispositivo, callback=self._ao_receber_audio,
+        )
+        antigo, self.stream = self.stream, novo
+        try:
+            antigo.stop()
+            antigo.close()
+        except Exception:
+            pass
+        self._limpar_fila()
+        novo.start()
+        self.limiar_voz = self._calibrar()
 
     def forcar_ativacao(self):
         """Faz o Jarvis começar a ouvir agora, como se você tivesse dito 'Hey Jarvis'."""

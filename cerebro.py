@@ -121,6 +121,54 @@ def sem_pensamento(texto):
 
 PEDE_ESCRITA = re.compile(r"\b(escrev\w*|digit\w*|respond\w*|redig\w*|cola\w*|mensagem|e ?mail|texto)\b")
 
+# Ferramentas que a IA local às vezes chama "no chute" quando o Whisper entende uma frase sem sentido
+# ("Abilirsa S2" virou trocar para a Friday). Só rodam se o pedido tiver a ver com elas.
+GUARDAS = {
+    "digitar_texto": PEDE_ESCRITA,
+    "trocar_assistente": re.compile(r"\b(friday|fraide|sexta|jarvis|jair|assistente|personalidade|voz)\b"),
+    "encerrar_treino": re.compile(r"\b(trein\w*|entrevista\w*|ingles|english|simulad\w*|encerr\w*|termin\w*|acab\w*|"
+                                  r"chega|finaliz\w*|stop|end|finish)\b"),
+    "iniciar_entrevista": re.compile(r"\b(entrevista\w*|simul\w*|trein\w*|perguntas?)\b"),
+    "iniciar_ingles": re.compile(r"\b(ingles|english|trein\w*|pratic\w*)\b"),
+    "registrar_nota_entrevista": re.compile(r".", re.S),  # a própria IA dá a nota durante a entrevista
+    "modo_foco": re.compile(r"\b(foco|foca\w*|focar|concentr\w*|estud\w*|produtiv\w*|distra\w*|pomodoro|"
+                            r"trabalh\w*)\b"),
+    "cancelar_foco": re.compile(r"\b(foco|foca\w*|distra\w*|cancel\w*|para|parar|chega|encerr\w*)\b"),
+    "reconhecer_so_minha_voz": re.compile(r"\b(voz|vozes|reconhec\w*|locutor|so eu|so a minha)\b"),
+    "aprender_minha_voz": re.compile(r"\b(voz|aprend\w*|grav\w*)\b"),
+    "ajustar_reconhecimento_de_voz": re.compile(r"\b(voz|rigor\w*|sensib\w*|reconhec\w*)\b"),
+    "controle_por_gestos": re.compile(r"\b(gestos?|mao|maos|camera|webcam)\b"),
+    "modo_presenca": re.compile(r"\b(presenca|camera|webcam|rosto|bem vindo)\b"),
+    "executar_protocolo": re.compile(r"\b(protocolo\w*)\b"),
+    "desligar_pc": re.compile(r"\b(deslig\w*|reinici\w*|suspend\w*|hibern\w*|pc|computador|maquina)\b"),
+    "cheguei_em_casa": re.compile(r"\b(cheg\w*|volt\w*|casa)\b"),
+    "ligar_pc_pelo_celular": re.compile(r"\b(ligar?|celular|wake|wol|remot\w*)\b"),
+    "definir_cidade": re.compile(r"\b(cidade|moro|morar|sou de|clima)\b"),
+}
+
+
+def ferramenta_fora_de_contexto(nome, texto):
+    """True se a IA chamou uma ferramenta que não tem nada a ver com o que o usuário disse."""
+    guarda = GUARDAS.get(nome)
+    return bool(guarda) and not guarda.search(_normalizar(texto))
+
+
+# Palavras que o Whisper costuma ouvir errado nos comandos -> o que a pessoa disse
+CORRECOES = [
+    (re.compile(r"(?i)\b(modo|os|liga|ligar|ativa|ativar|desliga|desligar|desativa|desativar|cancela|cancelar)"
+                r"(\s+(?:o|os|de|do|dos))?\s+just(?:o|os|as?)\b"), r"\1\2 gestos"),
+    (re.compile(r"(?i)\bmodo\s+ou\s+gestos\b"), "modo gestos"),
+    (re.compile(r"(?i)\b(?:a\s+)?brick\s+(?:o\s+)?(?:auto|counter)[- ]?strike\w*"), "abre o counter-strike"),
+    (re.compile(r"(?i)\bauto[- ]strike\b"), "counter-strike"),
+    (re.compile(r"(?i)\b(retornar|retorna|volta|voltar|chama|chamar)\s+(?:ao|o|pro|para o)\s+jair\b"), r"\1 o jarvis"),
+]
+
+
+def corrigir_transcricao(texto):
+    for padrao, troca in CORRECOES:
+        texto = padrao.sub(troca, texto)
+    return texto
+
 
 def chamadas_no_texto(texto):
     """O Qwen3 às vezes escreve a chamada de ferramenta como TEXTO em vez de chamar de verdade:
@@ -176,11 +224,57 @@ def pedido_de_gestos(texto):
         return None
     if re.search(r"\b(mostra|quais|guia|lista|troca|muda|quando|faz|fizer|mais|opcoes|padrao)\b", t):
         return None
-    if re.search(r"\b(desliga|desligar|desative|desativa|desativar|para|parar|tira|sai|sair|chega)\b", t):
+    if re.search(r"\b(desliga|desligar|desative|desativa|desativar|para|parar|tira|sai|sair|chega|cancela|cancelar|"
+                 r"encerra|encerrar|fecha|fechar)\b", t):
         return False
-    if re.fullmatch(r"(o |a )?(modo (de |por )?gestos?|gestos?|controle (de |por )?gestos?)", t) or re.search(
+    if len(palavras) <= 3 or re.search(
             r"\b(liga|ligar|ativa|ativar|ative|abre|abrir|inicia|iniciar|entra|entrar|usar|usa|quero)\b", t):
         return True
+    return None
+
+
+def pedido_de_persona(texto):
+    """'troca para a Friday' -> 'friday'; 'volta o Jarvis' -> 'jarvis'; senão None."""
+    palavras = _normalizar(texto).split()
+    while palavras and palavras[0] in ("jarvis", "friday", "ei", "hey", "ok"):
+        palavras.pop(0)  # o nome no começo é só o chamado
+    if not palavras or len(palavras) > 7:
+        return None
+    t = " ".join(palavras)
+    verbo = re.search(r"\b(troca|trocar|muda|mudar|ativa|ativar|chama|chamar|quero|coloca|bota|liga|"
+                      r"volta|voltar|retorna|retornar|modo|vem|cade)\b", t)
+    if not verbo:
+        return None
+    if re.search(r"\b(friday|fraide|fraidei|sexta feira)\b", t):
+        return "friday"
+    if re.search(r"\b(jarvis|jair)\b", t) and re.search(r"\b(volta|voltar|retorna|retornar|troca|trocar|muda|"
+                                                         r"mudar|quero|chama|chamar|cade)\b", t):
+        return "jarvis"
+    return None
+
+
+def pedido_de_agenda(texto):
+    """'abre a agenda' / 'minha agenda' -> 'hoje' (ou 'amanha'/'semana'); senão None."""
+    t = " ".join(p for p in _normalizar(texto).split() if p not in ("jarvis", "friday"))
+    m = re.fullmatch(r"(?:abre|abrir|abra|mostra|mostrar|ve|ver|le|ler|como esta|como ta)?\s*(?:a |minha |a minha )?"
+                     r"agenda(?: (?:de |da |pra |para )?(hoje|amanha|semana|esta semana|da semana))?", t)
+    if not m:
+        return None
+    dia = m.group(1) or "hoje"
+    return "semana" if "semana" in dia else dia
+
+
+def pedido_de_microfone(texto):
+    """'quais microfones eu tenho?' -> ('listar', None); 'usa o microfone 2' -> ('escolher', '2')."""
+    t = " ".join(p for p in _normalizar(texto).split() if p not in ("jarvis", "friday"))
+    if not re.search(r"\bmicrofones?\b", t) or len(t.split()) > 10:
+        return None
+    m = re.search(r"\b(?:usa|usar|use|troca|trocar|muda|mudar|escolhe|escolher|seleciona|coloca|bota|liga)\b.*?"
+                  r"\bmicrofone\b(?:\s+(?:para|pra|pro|o|a|do|da|de|numero|n|que|e))*\s+(.+)$", t)
+    if m and m.group(1).strip() not in ("", "eu tenho", "tenho"):
+        return ("escolher", m.group(1).strip())
+    if re.search(r"\b(quais|qual|lista|listar|mostra|mostrar|ver|tenho|troca|trocar|muda|mudar|escolher)\b", t):
+        return ("listar", None)
     return None
 
 
@@ -297,7 +391,12 @@ class Cerebro:
         return resposta
 
     def perguntar(self, texto):
-        logging.info("PEDIDO: %s", texto)
+        corrigido = corrigir_transcricao(texto)
+        if corrigido != texto:
+            logging.info("PEDIDO: %s (corrigido: %s)", texto, corrigido)
+            texto = corrigido
+        else:
+            logging.info("PEDIDO: %s", texto)
         if self.pendente:
             resposta = self._responder_confirmacao(texto)
             if resposta is not None:
@@ -336,6 +435,26 @@ class Cerebro:
         cidade = pedido_de_cidade(texto)
         if cidade:  # "minha cidade é Uberlândia": salva direto
             saida = self._executar("definir_cidade", {"cidade": cidade})
+            self.historico += [{"role": "user", "content": texto}, {"role": "assistant", "content": saida}]
+            return saida
+
+        mic = pedido_de_microfone(texto)
+        if mic:  # "usa o microfone 2" / "quais microfones eu tenho?"
+            acao, qual = mic
+            saida = (self._executar("escolher_microfone", {"microfone": qual}) if acao == "escolher"
+                     else self._executar("listar_microfones", {}))
+            self.historico += [{"role": "user", "content": texto}, {"role": "assistant", "content": saida}]
+            return saida
+
+        persona = pedido_de_persona(texto)
+        if persona:  # "volta o Jarvis" / "chama a Friday"
+            saida = self._executar("trocar_assistente", {"nome": persona})
+            self.historico += [{"role": "user", "content": texto}, {"role": "assistant", "content": saida}]
+            return saida
+
+        dia = pedido_de_agenda(texto)
+        if dia:  # "abre a agenda": lê os compromissos
+            saida = self._executar("ver_agenda", {"dia": dia})
             self.historico += [{"role": "user", "content": texto}, {"role": "assistant", "content": saida}]
             return saida
 
@@ -403,10 +522,12 @@ class Cerebro:
                         saida = "Aguardando confirmação do usuário. A ação ainda NÃO foi executada."
                     else:
                         saida = descricao  # nada a fazer (ex.: pasta já organizada)
-                elif nome == "digitar_texto" and not PEDE_ESCRITA.search(_normalizar(texto)):
-                    # a IA às vezes "escreve" o próprio pedido (ex.: digitar "Abrir o navegador")
-                    saida = ("Erro: o usuário não pediu para escrever um texto. Use a ferramenta certa "
-                             "para o pedido ou responda em palavras.")
+                elif ferramenta_fora_de_contexto(nome, texto):
+                    # a IA chamou algo sem relação com o pedido (ex.: digitar "Abrir o navegador",
+                    # trocar para a Friday porque o Whisper entendeu "Abilirsa S2")
+                    logging.info("BLOQUEADO (fora de contexto): %s %s", nome, json.dumps(args, ensure_ascii=False))
+                    saida = (f"Erro: o pedido do usuário não tem relação com {nome}. Não execute nada no chute: "
+                             "se não entendeu o pedido, diga em uma frase curta que não entendeu e peça para repetir.")
                 elif (nome, json.dumps(args, sort_keys=True, ensure_ascii=False)) in feitas:
                     # a mesma ação de novo no mesmo pedido: não repete, já responde com o resultado
                     repetida = feitas[(nome, json.dumps(args, sort_keys=True, ensure_ascii=False))]

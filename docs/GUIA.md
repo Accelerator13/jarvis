@@ -90,7 +90,7 @@ Whisper `large-v3-turbo` (uns 1,6 GB). Depois disso, abre rápido.
 | `JARVIS_LIMIAR` | Sensibilidade do "Hey Jarvis" (padrão 0.35). Mais baixo = ativa mais fácil |
 | `JARVIS_VOZ_MINIMA` | Volume mínimo pra contar como fala (padrão 180). Mais baixo = percebe voz mais baixa |
 | `JARVIS_SILENCIO` | Segundos de silêncio pra ele achar que você terminou (padrão 1.2) |
-| `JARVIS_MICROFONE` | Número do microfone. Veja a lista com `python jarvis_voz.py --microfones` |
+| `JARVIS_MICROFONE` | Nome do microfone. Mais fácil: diga **"quais microfones eu tenho?"** e **"usa o microfone 2"**, ou clique no **botão de microfone no topo do HUD** e escolha na lista (troca na hora e fica salvo) |
 | `JARVIS_CONTINUACAO` | Segundos pra continuar a conversa depois da resposta |
 
 Pra ouvir como a voz está (sem efeito e com efeito), dê duplo clique em `Testar Voz.bat`

@@ -154,7 +154,15 @@ def main(hud=None):
     hud.estado("iniciando", "Carregando o reconhecimento de voz")
     transcritor = Transcritor(WHISPER_MODELO)
     hud.estado("iniciando", "Calibrando o microfone")
-    ouvido = Ouvido(microfone=MICROFONE, limiar_ativacao=LIMIAR_ATIVACAO)
+    from ferramentas import microfone
+
+    try:
+        ouvido = Ouvido(microfone=microfone.resolver(MICROFONE), limiar_ativacao=LIMIAR_ATIVACAO)
+    except Exception as erro:  # microfone salvo desconectado: volta para o padrão do Windows
+        print(f"Não consegui abrir o microfone escolhido ({erro}). Usando o padrão do Windows.")
+        hud.aviso("O microfone escolhido não abriu: usando o padrão do Windows.")
+        ouvido = Ouvido(microfone=None, limiar_ativacao=LIMIAR_ATIVACAO)
+    microfone.ao_trocar.append(ouvido.trocar_microfone)
     ouvido.ao_nivel = hud.nivel
     hud.ao_ativar = ouvido.forcar_ativacao  # botão de microfone do HUD e menu da bandeja
     from hud.bandeja import registrar_atalho

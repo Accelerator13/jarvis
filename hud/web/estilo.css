@@ -90,6 +90,7 @@ body.desconectado .pilula i { background: var(--vermelho); box-shadow: 0 0 10px 
   border: 1px solid var(--linha); background: rgba(4, 18, 28, 0.6); color: var(--ciano); cursor: pointer; border-radius: 10px;
 }
 .btn-celular[hidden] { display: none; }
+#btn-mic { right: 358px; }
 .btn-celular svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; }
 .btn-celular:hover { background: var(--ciano-fraco); }
 .btn-celular.ativo { color: var(--fundo); background: var(--ciano); box-shadow: 0 0 14px rgba(79, 216, 255, 0.5); }
@@ -205,7 +206,7 @@ body.desconectado .pilula i { background: var(--vermelho); box-shadow: 0 0 10px 
 .modo-3d #holograma { display: block; }
 .modo-3d #reator { visibility: hidden; }
 .btn-3d {
-  position: absolute; right: 360px; top: 26px; height: 40px; padding: 0 12px;
+  position: absolute; right: 408px; top: 26px; height: 40px; padding: 0 12px;
   font: 600 12px/1 "Share Tech Mono", monospace; letter-spacing: 0.15em;
   color: var(--ciano); background: rgba(4, 18, 28, 0.6); border: 1px solid var(--linha); border-radius: 10px; cursor: pointer;
 }
@@ -302,6 +303,7 @@ body[data-estado="ouvindo"] .btn-falar { background: var(--ciano-fraco); box-sha
   .relogio strong { font-size: 24px; }
   .relogio span { display: none; }
   .btn-celular { right: 110px; top: 16px; }
+  #btn-mic { right: 158px; }
   .btn-3d { right: 16px; top: 64px; height: 32px; padding: 0 10px; }
   .pilula { grid-column: 1 / -1; grid-row: 2; justify-self: start; }
   .layout { grid-template-columns: 1fr; padding: 8px 16px; }
@@ -345,3 +347,14 @@ body.gravando .btn-falar { background: rgba(255, 77, 109, 0.18); border-color: #
 #chegada.pronto .chegada-titulo { opacity: 1; }
 @keyframes girar-chegada { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .chegada-anel { animation: none; } }
+
+/* escolher o microfone */
+.lista-mic { list-style: none; margin: 6px 0 14px; padding: 0; display: grid; gap: 8px; text-align: left; max-height: 50vh; overflow-y: auto; }
+.lista-mic button {
+  width: 100%; margin: 0; display: flex; justify-content: space-between; align-items: center; gap: 10px;
+  padding: 10px 12px; font-size: 14px; letter-spacing: 0.02em; text-transform: none; text-align: left;
+  background: transparent; color: var(--texto); border: 1px solid var(--linha); cursor: pointer;
+}
+.lista-mic button:hover, .lista-mic button:focus-visible { background: var(--ciano-fraco); }
+.lista-mic button[aria-current="true"] { border-color: var(--ciano); color: var(--ciano-forte); }
+.lista-mic small { font-family: var(--mono); font-size: 11px; letter-spacing: 0.12em; color: var(--ciano); white-space: nowrap; }

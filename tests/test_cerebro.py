@@ -254,3 +254,71 @@ def test_definir_cidade_grava_no_env(tmp_path, monkeypatch):
 @pytest.mark.parametrize("frase", ["Jarvis, acabei de chegar em casa", "tô chegando em casa"])
 def test_mais_jeitos_de_chegar(frase):
     assert cerebro.pedido_de_chegada(frase) is True
+
+
+# ---------------------------------------------------------------- erros reais do registro (18/12)
+
+@pytest.mark.parametrize("ouvido, esperado", [
+    ("Desativar o modo justo.", "Desativar o modo gestos."),
+    ("Cancelar os justos.", "Cancelar os gestos."),
+    ("Modo ou gestos.", "modo gestos."),
+    ("A brick auto-strike.", "abre o counter-strike."),
+    ("Retornar ao Jair.", "Retornar o jarvis."),
+    ("Isso é justo", "Isso é justo"),
+])
+def test_corrige_o_que_o_whisper_ouviu_errado(ouvido, esperado):
+    assert cerebro.corrigir_transcricao(ouvido) == esperado
+
+
+@pytest.mark.parametrize("nome, frase, bloqueia", [
+    ("trocar_assistente", "Abilirsa S2.", True),
+    ("trocar_assistente", "chama a Friday", False),
+    ("encerrar_treino", "Seguimos que depois pôs muito.", True),
+    ("encerrar_treino", "encerra o treino", False),
+    ("modo_foco", "Abrir, low.", True),
+    ("modo_foco", "modo foco por 20 minutos", False),
+    ("reconhecer_so_minha_voz", "Desativar o modo gestos.", True),
+    ("abrir_programa", "qualquer coisa", False),  # sem guarda
+])
+def test_bloqueia_ferramenta_no_chute(nome, frase, bloqueia):
+    assert cerebro.ferramenta_fora_de_contexto(nome, frase) is bloqueia
+
+
+def test_frase_sem_sentido_nao_troca_para_a_friday(ia, troca_ferramenta):
+    trocar = troca_ferramenta("trocar_assistente", "F.R.I.D.A.Y. online.")
+    ia.respostas = [Mensagem(tool_calls=[_chamada("trocar_assistente", {"nome": "friday"})]),
+                    Mensagem("Não entendi, pode repetir?")]
+    assert cerebro.Cerebro().perguntar("Abilirsa S2.") == "Não entendi, pode repetir?"
+    assert trocar == []
+
+
+@pytest.mark.parametrize("frase, esperado", [
+    ("Retornar ao Jair.", "jarvis"), ("volta o Jarvis", "jarvis"), ("Jarvis, troca para a Friday", "friday"),
+    ("chama a Friday", "friday"), ("Jarvis, que horas são", None), ("Jarvis", None),
+])
+def test_entende_troca_de_assistente(frase, esperado):
+    assert cerebro.pedido_de_persona(cerebro.corrigir_transcricao(frase)) == esperado
+
+
+@pytest.mark.parametrize("frase, esperado", [
+    ("Abre a agenda.", "hoje"), ("minha agenda de amanhã", "amanha"), ("agenda da semana", "semana"),
+    ("marca dentista na agenda sexta", None),
+])
+def test_entende_agenda(frase, esperado):
+    assert cerebro.pedido_de_agenda(frase) == esperado
+
+
+@pytest.mark.parametrize("frase, esperado", [
+    ("Modo ou gestos.", True), ("Desativar o modo justo.", False), ("Cancelar os justos.", False),
+])
+def test_gestos_com_erro_de_transcricao(frase, esperado):
+    assert cerebro.pedido_de_gestos(cerebro.corrigir_transcricao(frase)) is esperado
+
+
+def test_abre_o_counter_strike_e_o_lol():
+    assert cerebro.alvo_de_abrir(cerebro.corrigir_transcricao("A brick auto-strike.")) == "counter strike"
+    assert cerebro.alvo_de_abrir("Abrir, low.") == "low"
+    from ferramentas import programas
+
+    assert programas.APELIDOS["low"] == "league of legends"
+    assert programas.APELIDOS["counter strike"] == "counter strike 2"

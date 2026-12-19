@@ -129,3 +129,15 @@ def test_audio_do_celular_precisa_da_chave_e_do_modo_voz(hud):
 def test_enfileirar_comando(hud):
     hud.enfileirar_comando("  que horas são  ")
     assert hud.comando_digitado() == "que horas são"
+
+
+def test_lista_de_microfones_so_no_pc(hud, monkeypatch):
+    from ferramentas import microfone
+
+    monkeypatch.setattr(microfone, "microfones", lambda: [
+        {"numero": 1, "indice": 3, "nome": "Microfone (HyperX)", "padrao": True}])
+    monkeypatch.delenv("JARVIS_MICROFONE", raising=False)
+    status, corpo = pedir(hud, "/microfones")
+    assert status == 200
+    assert json.loads(corpo) == {"microfones": [{"numero": 1, "nome": "Microfone (HyperX)", "em_uso": True}]}
+    assert pedir(hud, "/microfones", {**PROXY, "Cookie": f"jarvis={hud.token}"})[0] == 403
