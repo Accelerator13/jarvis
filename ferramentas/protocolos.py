@@ -195,9 +195,14 @@ def cheguei_em_casa():
             partes.append(vigilancia)
     except Exception:
         pass
+    from .stark import musica_de_entrada
+
+    entrada = musica_de_entrada()
     chave, protocolo = achar(PROTOCOLO_CHEGADA)
     if chave and not tem_perigo(chave):
         passos, _ = _passos_validos(protocolo)
+        if entrada:  # a música de entrada manda: tira a música do protocolo
+            passos = [p for p in passos if p["ferramenta"] != "tocar_musica"]
         falhas = [_descrever_passo(p) for p in passos
                   if executar(p["ferramenta"], p.get("argumentos") or {}).startswith("Erro")]
         partes.append(protocolo.get("frase") or "Protocolo de chegada ativado.")
@@ -205,4 +210,7 @@ def cheguei_em_casa():
             partes.append(f"Não consegui: {', '.join(falhas)}.")
     elif chave:
         partes.append(f"Diga 'protocolo {chave}' quando quiser que eu prepare a casa.")
+    if entrada:
+        executar("tocar_musica", {"busca": entrada, "tipo": "musica"})
+        partes.append(f"Tocando sua música de entrada: {entrada}.")
     return " ".join(partes)

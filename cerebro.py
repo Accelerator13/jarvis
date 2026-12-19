@@ -54,6 +54,8 @@ VERBOS_DA_ACAO = {
     "criar_evento": ("marca", "marcar", "agenda", "agendar", "cria", "criar"),
     "atualizar_jarvis": ("atualiza", "atualizar", "atualize", "instala", "instalar"),
     "apagar_anotacao": ("apaga", "apagar", "apague", "remove", "remover", "tira"),
+    "mandar_whatsapp": ("manda", "mandar", "envia", "enviar", "pode"),
+    "esquecer_meu_rosto": ("apaga", "apagar", "esquece", "esquecer"),
 }
 
 
@@ -151,6 +153,11 @@ GUARDAS = {
     "modo_vigilancia": re.compile(r"\b(vigi\w*|segur\w*|proteg\w*|sai\w*|guarda\w*)\b"),
     "holograma_com_a_mao": re.compile(r"\b(holograma|mao|maos|solta|pega|segura|mexer)\b"),
     "modo_combate": re.compile(r"\b(combate|painel|jogo|lol|partida|overlay)\b"),
+    "mandar_whatsapp": re.compile(r"\b(whats\w*|zap\w*|mensagem|manda\w*|envia\w*|avisa\w*|fala pr\w*)\b"),
+    "festa_de_luzes": re.compile(r"\b(festa|party|luz\w*|ritmo|balada)\b"),
+    "escanear_objeto": re.compile(r"\b(escane\w*|scan\w*|analis\w*|isso|objeto|segurando|peca|camera)\b"),
+    "aprender_meu_rosto": re.compile(r"\b(rosto|cara|face|reconhec\w*)\b"),
+    "ajustar_humor": re.compile(r"\b(humor|sarcas\w*|piada\w*|ironi\w*|engracad\w*|serio)\b"),
 }
 
 # Atalhos diretos (sem passar pela IA) para os comandos "de filme": frase -> (ferramenta, argumentos)
@@ -172,6 +179,20 @@ ATALHOS = [
                 r"(?: com a mao| na mao)?$|^holograma (?:com a|na) mao$"),
      "holograma_com_a_mao", {"ligar": True}),
     (re.compile(r"^(?:solta|soltar|larga|largar)\s+(?:o )?holograma$"), "holograma_com_a_mao", {"ligar": False}),
+    (re.compile(r"^(?:escaneia|escanear|escaneie|scan|analisa|analisar)\s*(?:isso|isto|esse objeto|este objeto|"
+                r"essa peca|esta peca|aqui)?$|^o que (?:e|eh) isso(?: que eu (?:to|estou) segurando)?$"),
+     "escanear_objeto", {}),
+    (re.compile(r"^(?:aprende|aprender|cadastra|cadastrar|grava|gravar|memoriza)\s+(?:o )?(?:meu )?rosto$"),
+     "aprender_meu_rosto", {}),
+    (re.compile(r"^(?:ativa|ativar|liga|ligar|inicia|iniciar)?\s*(?:o )?house party(?: protocol)?$|"
+                r"^(?:protocolo )?(?:house party|festa na casa)$|^luzes no ritmo(?: da musica)?$"),
+     "festa_de_luzes", {"ligar": True}),
+    (re.compile(r"^(?:para|parar|desliga|desligar|encerra|encerrar)\s+(?:o |a )?(?:house party|festa das luzes|"
+                r"luzes da festa)$"),
+     "festa_de_luzes", {"ligar": False}),
+    (re.compile(r"^(?:status de seguranca|sistemas de defesa|status dos sistemas de defesa|"
+                r"(?:o )?meu pc (?:esta|ta) seguro)$"),
+     "status_de_seguranca", {}),
 ]
 
 
@@ -394,8 +415,11 @@ class Cerebro:
         agora = datetime.now()
         from ferramentas import personalidade, treinos
 
+        from ferramentas import stark
+
         return (f"Agora é {DIAS[agora.weekday()]}, {agora:%d/%m/%Y}, {agora:%H:%M}."
-                f"{memoria.resumo_para_contexto()}{personalidade.instrucao()}{treinos.instrucao()}")
+                f"{memoria.resumo_para_contexto()}{personalidade.instrucao()}{treinos.instrucao()}"
+                f"{stark.instrucao_humor(agora.hour)}")
 
     def _mensagens(self, inicio, so_o_pedido_atual=False):
         """Mensagens para a IA. O texto do sistema é sempre IGUAL (o Ollama reaproveita o que já calculou

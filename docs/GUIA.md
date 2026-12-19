@@ -564,6 +564,19 @@ reunião" não ativam.
 
 Também ficou mais rápido para começar a falar: ele fala a primeira frase enquanto já prepara a próxima.
 
+### Mais Tony Stark
+
+| Diga | O que acontece |
+|---|---|
+| **"Jarvis, escaneia isso"** (mostrando um objeto para a webcam) | O HUD mostra a imagem com uma linha de scanner; a IA de visão diz o que é e, se for peça de PC, procura no catálogo da loja e fala preço e estoque. A foto não é salva |
+| **"Aprende o meu rosto"** | Uns 5 segundos olhando para a câmera. Depois, o modo presença diz "bem-vindo de volta" só para você e "visitante detectado" para os outros, e a vigilância não dispara com você. Fica salva só a impressão do rosto (`rosto_dono.npy`), nenhuma foto. **"Esquece meu rosto"** apaga (com confirmação). Na primeira vez ele baixa os modelos de rosto do OpenCV (uns 40 MB) |
+| **"House party protocol"** | As luzes da casa trocam de cor no ritmo da música que estiver tocando no PC. **"Para a house party"** encerra |
+| **"Monta um PC gamer até 5 mil"** | Além da resposta, o HUD desenha o **blueprint** do PC, com cada peça e o preço |
+| **"Fica mais sarcástico"** / **"humor nível 2"** | Ajusta o humor seco do Jarvis de 0 (sério) a 3 (sarcasmo no máximo). De madrugada ele comenta que o senhor deveria estar dormindo |
+| **"Minha música de entrada é Back in Black"** | Toca quando você diz "estou em casa" (no lugar da música do protocolo). "nenhuma" desliga |
+| **"Salva o contato da minha mãe: 34 99999-1234"** e depois **"manda pra minha mãe que eu chego às 8"** | Mostra o texto e **só envia depois do seu "sim"**, pelo app do WhatsApp no PC. Os contatos ficam só no seu PC (`contatos.json`) |
+| **"Status de segurança"** / **"sistemas de defesa"** | Varredura no HUD: antivírus do Windows (ligado, vacinas, última verificação), firewall, programas novos na inicialização e quantos aparelhos estão na rede de casa |
+
 ## Modo F.R.I.D.A.Y.
 
 **"Jarvis, troca para a Friday"** e ela assume: voz feminina, título F.R.I.D.A.Y. no HUD e no celular, e

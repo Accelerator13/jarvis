@@ -552,6 +552,13 @@ def montar_pc(valor, uso="jogos"):
     pecas, total, faltando = montar(dados.get("catalogo") or [], orcamento, uso)
     if not pecas:
         return f"Não achei peças de PC em estoque no catálogo. {_aviso_idade(dados, arquivo)}"
+    try:  # o HUD desenha o "blueprint" do PC montado
+        from . import eventos
+
+        eventos.emitir("blueprint", limite=orcamento, total=total, uso=uso, pecas=[
+            {"peca": peca, "nome": p.get("nome"), "preco": _preco(p.get("preco"))} for peca, p in pecas])
+    except Exception:
+        pass
     linhas = [f"{peca}: {p.get('nome')} ({_moeda(_preco(p.get('preco')))})" for peca, p in pecas]
     texto = f"Montei com o que tem em estoque, total {_moeda(total)} (limite {_moeda(orcamento)}). " + "; ".join(linhas) + "."
     if total > orcamento:

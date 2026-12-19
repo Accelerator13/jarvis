@@ -41,6 +41,7 @@ ao_mao = []           # holograma com a mão: funções chamadas com a posição
 ao_intruso = []       # modo vigilância: funções chamadas com (texto, caminho da foto)
 
 _mao_no_holograma = {"ligado": False}
+_ultimo = {"quadro": None, "quando": 0.0}  # último quadro da webcam (para o scanner e o rosto)
 
 
 # ---------------------------------------------------------------- lógica (testável sem câmera)
@@ -267,6 +268,7 @@ def _laco():
                 time.sleep(2)
                 continue
             agora = time.monotonic()
+            _ultimo["quadro"], _ultimo["quando"] = quadro, agora
 
             if (cfg["presenca"] or cfg["vigilancia"]) and agora >= proxima_checagem_rosto:
                 proxima_checagem_rosto = agora + (1.0 if cfg["vigilancia"] else 1.5)
@@ -276,13 +278,23 @@ def _laco():
                 if cfg["presenca"] and not cfg["vigilancia"]:
                     minutos = presenca.atualizar(len(rostos) > 0, agora)
                     if minutos is not None:
-                        _avisar(ao_chegar, saudacao(minutos, NOME_USUARIO, time.localtime().tm_hour))
+                        from . import rosto
+
+                        if rosto.quem_e(quadro) == "visitante":
+                            _avisar(ao_chegar, "Visitante detectado. Olá! Não reconheço você.")
+                        else:
+                            _avisar(ao_chegar, saudacao(minutos, NOME_USUARIO, time.localtime().tm_hour))
                 if cfg["vigilancia"]:
                     if _vigia["obj"] is None:
                         _vigia["obj"] = Vigilancia()
                         _vigia["obj"].ligar(agora)
                     if _vigia["obj"].atualizar(len(rostos) > 0, agora):
-                        _disparar_vigilancia(cv2, quadro)
+                        from . import rosto
+
+                        if rosto.quem_e(quadro) == "dono":  # é você: não dispara
+                            _vigia["obj"].disparos -= 1
+                        else:
+                            _disparar_vigilancia(cv2, quadro)
                 else:
                     _vigia["obj"] = None
 
@@ -327,6 +339,34 @@ def _laco():
             camera.release()
         if reconhecedor is not None:
             reconhecedor.close()
+
+
+def foto_da_camera(espera=3.0):
+    """Um quadro da webcam (BGR do OpenCV). Usa o do laço da câmera se ele estiver rodando;
+    senão abre a webcam só por um instante. None se não conseguir."""
+    agora = time.monotonic()
+    if _thread is not None and _thread.is_alive():
+        fim = agora + espera
+        while time.monotonic() < fim:
+            if _ultimo["quadro"] is not None and time.monotonic() - _ultimo["quando"] < 1.0:
+                return _ultimo["quadro"].copy()
+            time.sleep(0.1)
+    import cv2
+
+    indice = int(os.getenv("JARVIS_CAMERA", "0") or 0)
+    camera = cv2.VideoCapture(indice, cv2.CAP_DSHOW if os.name == "nt" else 0)
+    try:
+        if not camera.isOpened():
+            return None
+        quadro = None
+        for _ in range(8):  # os primeiros quadros vêm escuros enquanto a câmera ajusta a luz
+            ok, q = camera.read()
+            if ok:
+                quadro = q
+            time.sleep(0.05)
+        return quadro
+    finally:
+        camera.release()
 
 
 def _disparar_vigilancia(cv2, quadro):

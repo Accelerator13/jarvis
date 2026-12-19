@@ -199,6 +199,12 @@ function tratar(evento) {
     case "mao":
       atualizarMao(evento);
       break;
+    case "scan":
+      mostrarScan(evento);
+      break;
+    case "blueprint":
+      mostrarBlueprint(evento);
+      break;
     case "persona":
       document.querySelector(".marca h1, header h1").textContent = evento.titulo;
       document.title = evento.titulo;
@@ -264,7 +270,7 @@ function mostrarDiagnostico(evento) {
     painel.id = "diagnostico";
     painel.className = "painel-holo";
     painel.setAttribute("aria-live", "polite");
-    painel.innerHTML = `<h2>Diagnóstico dos sistemas</h2><div class="varredura"></div><ol class="itens-diag"></ol><p class="resumo-diag">Varrendo...</p>`;
+    painel.innerHTML = `<h2>${escapar(evento.titulo || "Diagnóstico dos sistemas")}</h2><div class="varredura"></div><ol class="itens-diag"></ol><p class="resumo-diag">Varrendo...</p>`;
     document.body.appendChild(painel);
     clearTimeout(fecharDiagnostico);
   }
@@ -304,6 +310,76 @@ function mostrarRelatorio(cartoes) {
   document.body.appendChild(painel);
   painel.querySelector(".fechar-holo").addEventListener("click", () => painel.remove());
   setTimeout(() => painel.remove(), 45000);
+}
+
+/* ---------------- scanner de objetos pela webcam ---------------- */
+function mostrarScan(evento) {
+  let painel = $("scan");
+  if (evento.fase === "inicio") {
+    painel?.remove();
+    ["relatorio", "diagnostico", "blueprint"].forEach((id) => $(id)?.remove());
+    painel = document.createElement("section");
+    painel.id = "scan";
+    painel.className = "painel-holo";
+    painel.innerHTML = `<h2>Escaneando</h2><div class="scan-foto"><img alt="Imagem da webcam sendo escaneada">
+      <i class="scan-linha"></i><b class="canto c1"></b><b class="canto c2"></b><b class="canto c3"></b><b class="canto c4"></b></div>
+      <p class="resumo-diag">Analisando o objeto...</p>`;
+    painel.querySelector("img").src = evento.imagem;
+    document.body.appendChild(painel);
+    return;
+  }
+  if (!painel) return;
+  painel.classList.add("concluido");
+  painel.querySelector("h2").textContent = "Escaneamento concluído";
+  painel.querySelector(".resumo-diag").textContent = evento.texto || "";
+  painel.addEventListener("click", () => painel.remove());
+  setTimeout(() => painel.remove(), 20000);
+}
+
+/* ---------------- blueprint do PC montado ---------------- */
+const moeda = (v) => "R$ " + Number(v || 0).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const POSICOES_PECA = {
+  "gabinete": [36, 72], "placa-mãe": [50, 46], "processador": [50, 34], "memória": [64, 34],
+  "placa de vídeo": [50, 62], "armazenamento": [38, 52], "fonte": [50, 80],
+};
+function mostrarBlueprint(evento) {
+  ["blueprint", "relatorio", "diagnostico", "scan"].forEach((id) => $(id)?.remove());
+  const painel = document.createElement("section");
+  painel.id = "blueprint";
+  painel.className = "painel-holo largo";
+  const pecas = evento.pecas || [];
+  const lados = pecas.map((p, n) => ({ ...p, lado: n % 2 ? "dir" : "esq", ordem: Math.floor(n / 2) }));
+  const linhas = lados.map((p) => {
+    const [x, y] = POSICOES_PECA[p.peca] || [50, 50];
+    const lx = p.lado === "esq" ? 30 : 70;
+    const ly = 14 + p.ordem * 22;
+    return `<line x1="${x}" y1="${y}" x2="${lx}" y2="${ly}" class="bp-linha"/>`;
+  }).join("");
+  const pontos = lados.map((p) => {
+    const [x, y] = POSICOES_PECA[p.peca] || [50, 50];
+    return `<i class="bp-ponto" style="left:${x}%;top:${y}%"></i>`;
+  }).join("");
+  const rotulos = lados.map((p) => {
+    const ly = 14 + p.ordem * 22;
+    return `<div class="bp-rotulo ${p.lado}" style="top:${ly}%"><small>${escapar(p.peca)}</small>
+      <span>${escapar(p.nome)}</span><b>${moeda(p.preco)}</b></div>`;
+  }).join("");
+  painel.innerHTML = `<h2>Blueprint · PC ${evento.uso === "trabalho" ? "de trabalho" : "gamer"}</h2>
+    <div class="bp-area">
+      <svg class="bp-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+        <rect x="36" y="18" width="28" height="70" class="bp-gabinete"/>
+        <rect x="40" y="26" width="20" height="30" class="bp-placa"/>
+        <rect x="45" y="30" width="10" height="8" class="bp-cpu"/>
+        <rect x="41" y="58" width="18" height="7" class="bp-gpu"/>
+        <rect x="40" y="75" width="20" height="9" class="bp-fonte"/>
+        ${linhas}
+      </svg>${pontos}${rotulos}
+    </div>
+    <p class="resumo-diag">Total ${moeda(evento.total)} · limite ${moeda(evento.limite)}</p>
+    <button type="button" class="fechar-holo">Fechar</button>`;
+  document.body.appendChild(painel);
+  painel.querySelector(".fechar-holo").addEventListener("click", () => painel.remove());
+  setTimeout(() => painel.remove(), 60000);
 }
 
 /* ---------------- holograma com a mão: cursor ---------------- */

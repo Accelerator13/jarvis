@@ -409,3 +409,30 @@ body.gravando .btn-falar { background: rgba(255, 77, 109, 0.18); border-color: #
 @media (prefers-reduced-motion: reduce) {
   .varredura, .barra-diag i, .cartao-holo { animation: none; opacity: 1; }
 }
+
+/* scanner de objetos */
+.scan-foto { position: relative; overflow: hidden; border: 1px solid var(--linha); }
+.scan-foto img { display: block; width: 100%; filter: saturate(0.4) contrast(1.1) brightness(0.9); }
+.scan-foto::after { content: ""; position: absolute; inset: 0; background: linear-gradient(rgba(79, 216, 255, 0.12), rgba(79, 216, 255, 0.04)); mix-blend-mode: screen; }
+.scan-linha { position: absolute; left: 0; right: 0; height: 3px; background: var(--ciano); box-shadow: 0 0 18px var(--ciano); animation: escanear 1.6s ease-in-out infinite alternate; z-index: 1; }
+#scan.concluido .scan-linha { display: none; }
+@keyframes escanear { from { top: 2%; } to { top: 96%; } }
+.canto { position: absolute; width: 22px; height: 22px; border: 2px solid var(--ciano); z-index: 1; }
+.c1 { top: 8px; left: 8px; border-right: 0; border-bottom: 0; } .c2 { top: 8px; right: 8px; border-left: 0; border-bottom: 0; }
+.c3 { bottom: 8px; left: 8px; border-right: 0; border-top: 0; } .c4 { bottom: 8px; right: 8px; border-left: 0; border-top: 0; }
+
+/* blueprint do PC */
+.bp-area { position: relative; height: min(420px, 55vh); }
+.bp-svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.bp-svg rect { fill: rgba(79, 216, 255, 0.05); stroke: var(--ciano); stroke-width: 0.35; vector-effect: non-scaling-stroke; stroke-dasharray: 400; animation: desenhar 1.4s ease-out both; }
+.bp-svg .bp-placa, .bp-svg .bp-cpu { stroke: var(--ciano-forte); }
+.bp-svg .bp-gpu { stroke: var(--ambar); }
+.bp-linha { stroke: rgba(79, 216, 255, 0.55); stroke-width: 1; vector-effect: non-scaling-stroke; stroke-dasharray: 4 3; }
+.bp-ponto { position: absolute; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%; background: var(--ciano); box-shadow: 0 0 10px var(--ciano); }
+@keyframes desenhar { from { stroke-dashoffset: 400; } to { stroke-dashoffset: 0; } }
+.bp-rotulo { position: absolute; width: 30%; transform: translateY(-50%); display: grid; gap: 2px; padding: 6px 8px; border: 1px solid var(--linha); background: rgba(2, 12, 20, 0.85); animation: cartao 0.5s ease-out both; }
+.bp-rotulo.esq { left: 0; } .bp-rotulo.dir { right: 0; text-align: right; }
+.bp-rotulo small { font-family: var(--mono); font-size: 10px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--ciano); }
+.bp-rotulo span { font-size: 12px; color: var(--texto); line-height: 1.25; }
+.bp-rotulo b { font-family: var(--mono); font-size: 12px; color: var(--ambar); font-weight: 400; }
+@media (prefers-reduced-motion: reduce) { .scan-linha, .bp-svg rect, .bp-rotulo { animation: none; } }

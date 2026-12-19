@@ -26,4 +26,7 @@ from . import ligar_pc  # noqa: F401  (Wake-on-LAN: dados e passos)
 from . import microfone  # noqa: F401  (escolher o microfone)
 from . import diagnostico  # noqa: F401  (diagnóstico completo com varredura no HUD)
 from . import relatorio  # noqa: F401  (relatório estilo Stark Industries)
+from . import rosto  # noqa: F401  (reconhece o rosto do dono, local)
+from . import scanner  # noqa: F401  (escaneia objetos pela webcam)
+from . import stark  # noqa: F401  (humor, música de entrada, house party, WhatsApp, defesas)
 from .registro import schemas, executar, e_perigosa, prever  # noqa: F401
