@@ -577,6 +577,14 @@ Também ficou mais rápido para começar a falar: ele fala a primeira frase enqu
 | **"Salva o contato da minha mãe: 34 99999-1234"** e depois **"manda pra minha mãe que eu chego às 8"** | Mostra o texto e **só envia depois do seu "sim"**, pelo app do WhatsApp no PC. Os contatos ficam só no seu PC (`contatos.json`) |
 | **"Status de segurança"** / **"sistemas de defesa"** | Varredura no HUD: antivírus do Windows (ligado, vacinas, última verificação), firewall, programas novos na inicialização e quantos aparelhos estão na rede de casa |
 
+### Apresentação, timers e celular Android
+
+| Diga | O que acontece |
+|---|---|
+| **"Modo apresentação"** (ou "se apresenta") | Demonstração narrada de ~1 minuto: animação de chegada, holograma, diagnóstico, relatório e um resumo do que ele sabe fazer. Ideal para gravar a tela ou mostrar numa entrevista. "Hey Jarvis" ou mão aberta interrompem |
+| **"Timer de 10 minutos pra pizza"** / "me avisa em 30 segundos" | Anel holográfico com contagem regressiva no HUD; no fim ele avisa por voz e no celular. "Quanto falta no timer?" e "cancela o timer" |
+| **"Lê as notificações do celular"**, "quanto de bateria tem o celular?", "manda esse arquivo para o celular", "tira um print do celular" | Celular **Android** pelo ADB. Preparar uma vez: baixe as *platform-tools* do Android (developer.android.com), descompacte em `C:\platform-tools`; no celular ative **Opções do desenvolvedor** (toque 7 vezes em "Número da versão") e **Depuração USB**; ligue no cabo e toque em **Permitir**. Para usar sem fio: **Depuração por Wi-Fi** e `adb pair` uma vez |
+
 ## Modo F.R.I.D.A.Y.
 
 **"Jarvis, troca para a Friday"** e ela assume: voz feminina, título F.R.I.D.A.Y. no HUD e no celular, e

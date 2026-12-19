@@ -47,6 +47,10 @@ function corDoEstado(nome) {
 function mudarEstado(evento) {
   estado.atual = evento.estado;
   document.body.dataset.estado = evento.estado;
+  if (evento.estado === "ouvindo") {
+    // pedido novo: fecha os painéis holográficos do pedido anterior
+    ["diagnostico", "relatorio", "blueprint", "scan"].forEach((id) => $(id)?.remove());
+  }
   $("pilula-texto").textContent = PILULA[evento.estado] || evento.estado;
   $("estado-titulo").textContent = evento.texto || PILULA[evento.estado] || "";
   if (evento.estado === "aguardando") {
@@ -170,6 +174,7 @@ function tratar(evento) {
       mudarEstado(evento);
       break;
     case "usuario":
+      ["diagnostico", "relatorio", "blueprint", "scan"].forEach((id) => $(id)?.remove());
       adicionar("usuario", rotulo("Você", evento.hora) + `<div class="texto">${escapar(evento.texto)}</div>`);
       $("legenda").textContent = `“${evento.texto}”`;
       break;
@@ -201,6 +206,9 @@ function tratar(evento) {
       break;
     case "scan":
       mostrarScan(evento);
+      break;
+    case "timers":
+      mostrarTimers(evento.lista || []);
       break;
     case "blueprint":
       mostrarBlueprint(evento);
@@ -240,7 +248,7 @@ function sequenciaDeChegada() {
     "INICIANDO PROTOCOLO DE CHEGADA",
     `REATOR ............ ${t.cpu != null ? "ONLINE" : "100%"}`,
     `PROCESSADOR ....... ${t.cpu != null ? Math.round(t.cpu) + "%" : "OK"}`,
-    `PLACA DE VÍDEO .... ${t.gpu ? t.gpu.temp + " °C" : "OK"}`,
+    `PLACA DE VÍDEO .... ${t.gpu ? Math.round(t.gpu.temp) + " °C" : "OK"}`,
     "CASA .............. CONECTADA",
     "TODOS OS SISTEMAS ONLINE",
   ];
@@ -310,6 +318,41 @@ function mostrarRelatorio(cartoes) {
   document.body.appendChild(painel);
   painel.querySelector(".fechar-holo").addEventListener("click", () => painel.remove());
   setTimeout(() => painel.remove(), 45000);
+}
+
+/* ---------------- timers holográficos ---------------- */
+let timersAtivos = [];
+let laçoTimers = null;
+function mostrarTimers(lista) {
+  timersAtivos = lista;
+  let caixa = $("timers");
+  if (!lista.length) {
+    caixa?.remove();
+    clearInterval(laçoTimers);
+    laçoTimers = null;
+    return;
+  }
+  if (!caixa) {
+    caixa = document.createElement("div");
+    caixa.id = "timers";
+    caixa.setAttribute("aria-live", "off");
+    document.querySelector(".centro").appendChild(caixa);
+  }
+  desenharTimers();
+  if (!laçoTimers) laçoTimers = setInterval(desenharTimers, 250);
+}
+function desenharTimers() {
+  const caixa = $("timers");
+  if (!caixa) return;
+  const agora = Date.now() / 1000;
+  caixa.innerHTML = timersAtivos.map((t) => {
+    const falta = Math.max(0, t.fim - agora);
+    const fracao = t.total ? falta / t.total : 0;
+    const m = Math.floor(falta / 60), s = Math.floor(falta % 60);
+    const perto = falta <= 10 ? " perto" : "";
+    return `<div class="timer${perto}" style="--p:${(fracao * 100).toFixed(1)}">
+      <div class="timer-anel"><span>${m}:${String(s).padStart(2, "0")}</span></div><small>${escapar(t.nome)}</small></div>`;
+  }).join("");
 }
 
 /* ---------------- scanner de objetos pela webcam ---------------- */

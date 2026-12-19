@@ -30,12 +30,12 @@ Você diz *"Jarvis, que horas são?"* e ele entende, decide o que fazer, executa
 
 - 🧠 **IA 100% local e gratuita**: Qwen3 8B via Ollama, rodando numa RTX 3060. Sem chave de API, sem mensalidade, funciona offline.
 - 🎙 **Conversa por voz em português**: é só dizer "Jarvis, ..." (ou "Hey Jarvis"), reconhecimento com Whisper na GPU e resposta falada com voz neural e efeito de "voz de IA".
-- 🛠 **101 ferramentas por tool calling**: o modelo decide sozinho qual chamar e encadeia várias num pedido só ("abre o Discord e põe o volume em 40").
+- 🛠 **109 ferramentas por tool calling**: o modelo decide sozinho qual chamar e encadeia várias num pedido só ("abre o Discord e põe o volume em 40").
 - 👁 **Enxerga a tela**: "que erro é esse no VS Code?" tira um print e analisa com um modelo de visão local (Qwen3-VL). O print não sai do PC.
 - 🌐 **Pesquisa na internet**: busca, lê as páginas e responde com informação atual.
 - 🖥 **HUD estilo Homem de Ferro**: reator animado em Canvas que reage à voz, telemetria ao vivo de CPU, GPU e RAM, e registro da conversa.
 - 🔒 **Segurança de verdade**: ações que mexem em arquivos ou no PC pedem confirmação, e a IA não consegue confirmar sozinha. Nenhuma ferramenta apaga arquivos.
-- ✅ **Testado**: 405 testes automatizados rodam no GitHub Actions a cada push, e o instalador `.exe` é gerado e publicado pelo próprio GitHub Actions.
+- ✅ **Testado**: 430 testes automatizados rodam no GitHub Actions a cada push, e o instalador `.exe` é gerado e publicado pelo próprio GitHub Actions.
 
 ## O que ele faz
 
@@ -85,6 +85,9 @@ Você diz *"Jarvis, que horas são?"* e ele entende, decide o que fazer, executa
 | **WhatsApp** | "manda pra minha mãe que eu chego às 8": mostra o texto e só envia depois do "sim" |
 | **Sistemas de defesa** | antivírus, firewall, programas novos na inicialização e aparelhos na rede |
 | **Humor do Jarvis** | sarcasmo britânico ajustável de 0 a 3, e música de entrada ao chegar em casa |
+| **Modo apresentação** | "se apresenta": demonstração narrada de 1 minuto, pronta para gravar |
+| **Timers holográficos** | "timer de 10 minutos pra pizza": anel com contagem regressiva no HUD |
+| **Celular Android** | notificações, bateria, mandar arquivo e print do celular pelo ADB |
 
 Também tem ícone na bandeja, **início com o Windows**, a tecla **Ctrl+Alt+J** pra falar sem dizer o nome, **atualização automática** pelo GitHub e **app no celular**: em casa pelo Wi-Fi ou de qualquer lugar pelo Tailscale, instalável na tela inicial e com **notificações** de lembretes e alertas do PC.
 
@@ -95,7 +98,7 @@ flowchart LR
     A["🎙 Microfone"] --> B["openWakeWord<br/>'Hey Jarvis'"]
     B --> C["Whisper large-v3-turbo<br/>(GPU)"]
     C --> D["Cérebro<br/>Qwen3 8B via Ollama"]
-    D -- "tool calling" --> E["101 ferramentas<br/>(Python)"]
+    D -- "tool calling" --> E["109 ferramentas<br/>(Python)"]
     E -- "resultado" --> D
     D --> F["Edge TTS<br/>+ efeito de voz"]
     F --> G["🔊 Resposta falada"]
@@ -104,7 +107,7 @@ flowchart LR
 
 1. O **openWakeWord** fica ouvindo só a palavra de ativação, com custo quase zero de CPU.
 2. Depois do bipe, o Jarvis grava até você parar de falar e o **Whisper** transcreve na placa de vídeo.
-3. O **Qwen3** recebe o texto e as 101 ferramentas, descritas em JSON Schema. Ele decide quais chamar, recebe os resultados e monta a resposta.
+3. O **Qwen3** recebe o texto e as 109 ferramentas, descritas em JSON Schema. Ele decide quais chamar, recebe os resultados e monta a resposta.
 4. A resposta vira voz com o **Edge TTS**, e o HUD recebe tudo em tempo real por **Server-Sent Events**.
 
 ### O que o uso de verdade ensinou
@@ -216,7 +219,7 @@ jarvis/
 ├── cerebro.py        # loop de tool calling + confirmação de ações
 ├── voz/              # microfone, palavra de ativação, Whisper e TTS
 ├── hud/              # servidor SSE, telemetria, bandeja e a interface web
-├── ferramentas/      # as 101 ferramentas, uma área por arquivo
+├── ferramentas/      # as 109 ferramentas, uma área por arquivo
 ├── tests/            # testes automatizados (pytest)
 └── instalador/       # instalador .exe (Inno Setup) e configuração automática
 ```

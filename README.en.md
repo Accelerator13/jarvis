@@ -32,12 +32,12 @@ You say *"Jarvis, que horas são?"* ("what time is it?") and it understands, dec
 
 - 🧠 **Free AI that runs 100% locally**: Qwen3 8B through Ollama, running on an RTX 3060. No API key, no subscription, works offline.
 - 🎙 **Voice conversation**: just say "Jarvis, ..." (or "Hey Jarvis"), with speech recognition by Whisper on the GPU and a neural voice with an "AI voice" effect.
-- 🛠 **101 tools via tool calling**: the model picks which tool to call on its own and chains several in one request ("open Discord and set the volume to 40").
+- 🛠 **109 tools via tool calling**: the model picks which tool to call on its own and chains several in one request ("open Discord and set the volume to 40").
 - 👁 **Sees the screen**: "what's this error in VS Code?" takes a screenshot and analyzes it with a local vision model (Qwen3-VL). The screenshot never leaves the PC.
 - 🌐 **Searches the web**: finds and reads pages, then answers with current information.
 - 🖥 **Iron Man-style HUD**: an animated Canvas reactor that reacts to the voice, live CPU, GPU and RAM telemetry, and a conversation log.
 - 🔒 **Real safety**: actions that touch files or the PC ask for confirmation, and the AI cannot confirm on its own. No tool deletes files.
-- ✅ **Tested**: 405 automated tests run on GitHub Actions on every push, and the `.exe` installer is built and published by GitHub Actions too.
+- ✅ **Tested**: 430 automated tests run on GitHub Actions on every push, and the `.exe` installer is built and published by GitHub Actions too.
 
 ## What it does
 
@@ -87,6 +87,9 @@ You say *"Jarvis, que horas são?"* ("what time is it?") and it understands, dec
 | **WhatsApp** | "tell my mom I'll be there at 8": shows the text and only sends after your "yes" |
 | **Defense systems** | antivirus, firewall, new startup programs and devices on the network |
 | **Jarvis's humor** | British sarcasm from 0 to 3, and an entrance song when you get home |
+| **Presentation mode** | "introduce yourself": a narrated 1-minute demo, ready to record |
+| **Holographic timers** | "10-minute timer for the pizza": countdown ring on the HUD |
+| **Android phone** | notifications, battery, send a file and phone screenshots over ADB |
 
 It also has a tray icon, **start with Windows**, the **Ctrl+Alt+J** shortcut to talk without the wake word, **automatic updates** from GitHub and a **phone app**: on home Wi-Fi or from anywhere through Tailscale, installable on the home screen, with **push notifications** for reminders and PC alerts.
 
@@ -97,7 +100,7 @@ flowchart LR
     A["🎙 Microphone"] --> B["Wake word<br/>'Jarvis'"]
     B --> C["Whisper large-v3-turbo<br/>(GPU)"]
     C --> D["Brain<br/>Qwen3 8B via Ollama"]
-    D -- "tool calling" --> E["101 tools<br/>(Python)"]
+    D -- "tool calling" --> E["109 tools<br/>(Python)"]
     E -- "result" --> D
     D --> F["Edge TTS<br/>+ voice effect"]
     F --> G["🔊 Spoken answer"]
@@ -106,7 +109,7 @@ flowchart LR
 
 1. The assistant keeps listening for its name with almost no CPU cost.
 2. Whisper transcribes the request on the graphics card.
-3. **Qwen3** receives the text and the 101 tools, described in JSON Schema. It decides which ones to call, gets the results and writes the answer.
+3. **Qwen3** receives the text and the 109 tools, described in JSON Schema. It decides which ones to call, gets the results and writes the answer.
 4. The answer becomes speech with **Edge TTS**, and the HUD receives everything in real time through **Server-Sent Events**.
 
 ### Lessons from real use
@@ -215,7 +218,7 @@ jarvis/
 ├── cerebro.py        # tool-calling loop + action confirmation
 ├── voz/              # microphone, wake word, Whisper and TTS
 ├── hud/              # SSE server, telemetry, tray and the web interface
-├── ferramentas/      # the 101 tools, one area per file
+├── ferramentas/      # the 109 tools, one area per file
 ├── tests/            # automated tests (pytest)
 └── instalador/       # .exe installer (Inno Setup) and automatic setup
 ```

@@ -7,6 +7,8 @@ esse resumo sozinho (desligue com JARVIS_BOM_DIA=0 no .env).
 """
 
 import json
+import os
+import re
 import xml.etree.ElementTree as ET
 from datetime import date, datetime
 from pathlib import Path
@@ -19,11 +21,20 @@ ARQUIVO_ESTADO = Path(__file__).resolve().parent.parent / "estado.json"
 RSS_NOTICIAS = "https://g1.globo.com/rss/g1/"
 
 
+# Manchetes de crime e tragédia local não servem para começar o dia (dá para ligar de volta com
+# JARVIS_NOTICIAS_POLICIAIS=1)
+POLICIAIS = re.compile(r"\b(morre|morrem|morreu|morte|mortes|morto|morta|mortos|assassin\w*|homic[ií]dio\w*|"
+                       r"tiros?|baleado\w*|esfaque\w*|crime|preso|presa|presos|pris[aã]o|acidente\w*|"
+                       r"corpo|cad[aá]ver|estupr\w*|tr[aá]fico|feminic[ií]dio|atropel\w*|afogad\w*)\b", re.I)
+
+
 def _irrelevante(titulo):
-    """Manchetes que não servem para um resumo falado (resultado de loteria etc.)."""
+    """Manchetes que não servem para um resumo falado (loteria, crime e tragédia local)."""
     t = titulo.lower()
-    return any(p in t for p in ("loteria", "mega-sena", "quina", "lotofácil", "lotomania",
-                                "dupla sena", "timemania", "dia de sorte", "+milionária"))
+    if any(p in t for p in ("loteria", "mega-sena", "quina", "lotofácil", "lotomania",
+                            "dupla sena", "timemania", "dia de sorte", "+milionária")):
+        return True
+    return os.getenv("JARVIS_NOTICIAS_POLICIAIS", "0") != "1" and bool(POLICIAIS.search(titulo))
 
 
 def _noticias(quantidade=4):
@@ -32,7 +43,7 @@ def _noticias(quantidade=4):
         r = requests.get(RSS_NOTICIAS, timeout=8, headers={"User-Agent": "Mozilla/5.0 Jarvis"})
         itens = ET.fromstring(r.content).findall(".//item")
         titulos = [i.findtext("title", "").strip() for i in itens]
-        titulos = [t for t in titulos if t and not _irrelevante(t)][:quantidade]
+        titulos = [t for t in titulos if t and not _irrelevante(t)][:quantidade]  # o feed tem ~50: sobra
         if titulos:
             return titulos
     except Exception:

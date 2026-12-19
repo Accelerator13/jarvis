@@ -29,4 +29,7 @@ from . import relatorio  # noqa: F401  (relatório estilo Stark Industries)
 from . import rosto  # noqa: F401  (reconhece o rosto do dono, local)
 from . import scanner  # noqa: F401  (escaneia objetos pela webcam)
 from . import stark  # noqa: F401  (humor, música de entrada, house party, WhatsApp, defesas)
+from . import apresentacao  # noqa: F401  (modo apresentação narrado)
+from . import timers  # noqa: F401  (timers holográficos)
+from . import android  # noqa: F401  (celular Android pelo ADB)
 from .registro import schemas, executar, e_perigosa, prever  # noqa: F401

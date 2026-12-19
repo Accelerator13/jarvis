@@ -16,6 +16,7 @@ Ficam em protocolos.json, na pasta do Jarvis (edite à vontade). Exemplo:
 """
 
 import json
+import re
 import unicodedata
 from pathlib import Path
 
@@ -205,7 +206,10 @@ def cheguei_em_casa():
             passos = [p for p in passos if p["ferramenta"] != "tocar_musica"]
         falhas = [_descrever_passo(p) for p in passos
                   if executar(p["ferramenta"], p.get("argumentos") or {}).startswith("Erro")]
-        partes.append(protocolo.get("frase") or "Protocolo de chegada ativado.")
+        frase = protocolo.get("frase") or "Protocolo de chegada ativado."
+        if entrada:  # a música do protocolo não tocou: não fala da playlist
+            frase = re.sub(r"\s*e (a |sua )?playlist tocando", "", frase, flags=re.I)
+        partes.append(frase)
         if falhas:
             partes.append(f"Não consegui: {', '.join(falhas)}.")
     elif chave:

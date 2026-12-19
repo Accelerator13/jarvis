@@ -196,6 +196,11 @@ ATALHOS = [
     (re.compile(r"^(?:desliga|desligar|desativa|desativar|sai|sair|fecha|fechar)\s+(?:do |o )?(?:modo )?holograma$|"
                 r"^volta (?:pro|para o) reator(?: normal)?$"),
      "modo_holograma", {"ligar": False}),
+    (re.compile(r"^(?:modo apresentacao|(?:se )?apresenta(?:cao)?|faz (?:uma |a )?apresentacao|"
+                r"mostra o que (?:voce|vc) sabe fazer)$"),
+     "modo_apresentacao", {}),
+    (re.compile(r"^cancela(?:r)? (?:o |os )?(?:timer|timers|cronometro)(?: todos)?$"), "cancelar_timer", {}),
+    (re.compile(r"^(?:quanto falta (?:no|pro|para o) timer|quanto tempo falta)$"), "listar_timers", {}),
     (re.compile(r"^(?:status de seguranca|sistemas de defesa|status dos sistemas de defesa|"
                 r"(?:o )?meu pc (?:esta|ta) seguro)$"),
      "status_de_seguranca", {}),
@@ -210,6 +215,34 @@ def pedido_de_musica_de_entrada(texto):
     if not m:
         m = re.match(r"(?i)^(?:jarvis\s+)?quando eu chegar(?: em casa)?\s+toca\s+(?:a\s+|o\s+)?(.{2,80})$", t)
     return m.group(1).strip() if m else None
+
+
+NUMEROS = {"um": 1, "uma": 1, "dois": 2, "duas": 2, "tres": 3, "quatro": 4, "cinco": 5, "seis": 6, "sete": 7,
+           "oito": 8, "nove": 9, "dez": 10, "quinze": 15, "vinte": 20, "trinta": 30, "quarenta": 40,
+           "quarenta e cinco": 45, "meia": 0.5}
+
+
+def pedido_de_timer(texto):
+    """'timer de 10 minutos pra pizza' -> {'minutos': 10, 'segundos': 0, 'nome': 'pizza'} (senão None)."""
+    t = " ".join(p for p in _normalizar(texto).split() if p not in ("jarvis", "friday"))
+    m = re.match(r"^(?:(?:coloca|poe|cria|faz|liga|marca|inicia)\s+)?(?:um |o )?(?:timer|cronometro|temporizador)"
+                 r"\s+(?:de\s+)?(.+?)\s*(minutos?|min|segundos?|seg|horas?)(?:\s+(?:pra|para|pro|do|da|de)\s+(?:o |a )?(.+))?$", t)
+    if not m:
+        m = re.match(r"^me avisa (?:em|daqui a|daqui)\s+(.+?)\s*(minutos?|min|segundos?|seg|horas?)"
+                     r"(?:\s+(?:pra|para|pro)\s+(?:o |a )?(.+))?$", t)
+    if not m:
+        return None
+    bruto = m.group(1).strip()
+    try:
+        valor = float(bruto.replace(",", "."))
+    except ValueError:
+        valor = NUMEROS.get(bruto)
+    if not valor:
+        return None
+    unidade = m.group(2)
+    minutos = valor * 60 if unidade.startswith("hora") else (valor if unidade.startswith("min") else 0)
+    segundos = valor if unidade.startswith("seg") else 0
+    return {"minutos": minutos, "segundos": segundos, "nome": (m.group(3) or "timer").strip()}
 
 
 def atalho_direto(texto):
@@ -237,6 +270,8 @@ CORRECOES = [
     (re.compile(r"(?i)\bauto[- ]strike\b"), "counter-strike"),
     (re.compile(r"(?i)\b(retornar|retorna|volta|voltar|chama|chamar)\s+(?:ao|o|pro|para o)\s+jair\b"), r"\1 o jarvis"),
     (re.compile(r"(?i)^\W*(?:sato|solta|solto|salta)\s*-?\s*(?:o\s*)?(?:holo|lo)?gram[ao]?\W*$"), "solta o holograma"),
+    (re.compile(r"(?i)^\W*(?:control[ao]|controla-?o)\s*,?\s*(?:o\s*)?(?:holo|lo)gra(?:m[ao]?)?\W*$"),
+     "controla o holograma com a mão"),
 ]
 
 
@@ -547,6 +582,12 @@ class Cerebro:
         cidade = pedido_de_cidade(texto)
         if cidade:  # "minha cidade é Uberlândia": salva direto
             saida = self._executar("definir_cidade", {"cidade": cidade})
+            self.historico += [{"role": "user", "content": texto}, {"role": "assistant", "content": saida}]
+            return saida
+
+        timer = pedido_de_timer(texto)
+        if timer:  # "timer de 10 minutos pra pizza"
+            saida = self._executar("criar_timer", timer)
             self.historico += [{"role": "user", "content": texto}, {"role": "assistant", "content": saida}]
             return saida
 

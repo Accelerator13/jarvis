@@ -295,6 +295,21 @@ def main(hud=None):
 
     diagnostico.verificar_microfone = microfone_ok
 
+    # Modo apresentação: executa cada passo e narra; "Hey Jarvis" ou mão aberta interrompem
+    from ferramentas import apresentacao, timers
+
+    def apresentar(passos):
+        interrompido["sim"] = False
+        for passo in passos:
+            apresentacao.executar_passo(passo)
+            dizer(passo[2])
+            if interrompido["sim"]:
+                break
+
+    apresentacao.ao_apresentar.append(apresentar)
+    timers.ao_terminar.append(lambda texto: dizer(texto))
+    timers.ao_terminar.append(lambda texto: push.enviar_em_segundo_plano("Timer", texto))
+
     # Orçamentos parados: avisa uma vez por dia (de manhã) quem precisa ser cobrado
     from ferramentas import orcamentos
 

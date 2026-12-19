@@ -222,3 +222,48 @@ def test_ia_que_diz_que_fez_sem_fazer_e_cobrada(ia, troca_ferramenta):
 @pytest.mark.parametrize("estado, esperado", [(397568, (True, True)), (393472, (False, True)), (397584, (True, False))])
 def test_estado_do_antivirus(estado, esperado):
     assert stark.estado_do_antivirus(estado) == esperado
+
+
+# ---------------------------------------------------------------- registro de 19/12
+
+def test_corrige_controla_o_holograma():
+    assert cerebro.atalho_direto(cerebro.corrigir_transcricao("Controlo, logra.")) == (
+        "holograma_com_a_mao", {"ligar": True})
+
+
+@pytest.mark.parametrize("manchete, fora", [
+    ("Homem de 30 anos morre em acidente de moto na BR-304", True),
+    ("Homem é encontrado morto a tiros na zona rural", True),
+    ("Mega-Sena acumula e prêmio vai a R$ 50 milhões", True),
+    ("ANTT autoriza empresa a deixar de operar nove linhas de ônibus", False),
+    ("Nova placa de vídeo é anunciada", False),
+])
+def test_bom_dia_sem_noticia_policial(manchete, fora, monkeypatch):
+    from ferramentas import briefing
+
+    monkeypatch.delenv("JARVIS_NOTICIAS_POLICIAIS", raising=False)
+    assert briefing._irrelevante(manchete) is fora
+
+
+def test_visao_tenta_de_novo_se_vier_vazio(monkeypatch):
+    import sys
+    import types
+
+    from ferramentas import visao
+
+    respostas = iter(["", "<think>hmm</think>Um editor de código com um erro na linha 3."])
+    falso = types.SimpleNamespace(chat=lambda **k: types.SimpleNamespace(
+        message=types.SimpleNamespace(content=next(respostas))))
+    monkeypatch.setitem(sys.modules, "ollama", falso)
+    assert visao._perguntar_ao_modelo(b"png", "o que tem?") == "Um editor de código com um erro na linha 3."
+
+
+def test_chegada_com_musica_de_entrada_nao_fala_da_playlist(estado, monkeypatch, troca_ferramenta):
+    from ferramentas import protocolos
+
+    stark.definir_musica_de_entrada("Back in Black")
+    for nome in ("tocar_musica", "controlar_casa", "ajustar_volume"):
+        troca_ferramenta(nome, "ok")
+    monkeypatch.setattr(protocolos, "_status_da_chegada", lambda: ["Bem-vindo."])
+    texto = protocolos.cheguei_em_casa()
+    assert "playlist" not in texto and "Back in Black" in texto

@@ -11,7 +11,7 @@ import io
 from config import MODELO_VISAO
 from .registro import ferramenta
 
-LARGURA_MAX = 1600  # reduz o print pra ficar rápido sem perder leitura de texto
+LARGURA_MAX = 1366  # reduz o print pra ficar rápido sem perder leitura de texto
 
 
 def _capturar():
@@ -36,7 +36,7 @@ def _perguntar_ao_modelo(imagem, pergunta):
                     "(como uma mensagem de erro), transcreva a parte relevante."),
         "images": [imagem],
     }]
-    opcoes = {"temperature": 0.2, "num_predict": 600}
+    opcoes = {"temperature": 0.2, "num_predict": 700}
     try:
         resposta = ollama.chat(model=MODELO_VISAO, messages=mensagens, think=False,
                                options=opcoes, keep_alive="1m")
@@ -44,7 +44,22 @@ def _perguntar_ao_modelo(imagem, pergunta):
         if "think" not in str(erro).lower():
             raise
         resposta = ollama.chat(model=MODELO_VISAO, messages=mensagens, options=opcoes, keep_alive="1m")
-    return (resposta.message.content or "").strip()
+    texto = _limpar(resposta.message.content)
+    if not texto:
+        # O Qwen3-VL às vezes gasta tudo "pensando" e devolve a resposta vazia: tenta de novo com folga
+        resposta = ollama.chat(model=MODELO_VISAO, messages=mensagens, keep_alive="1m",
+                               options={"temperature": 0.2, "num_predict": 2500})
+        texto = _limpar(resposta.message.content)
+    return texto
+
+
+def _limpar(texto):
+    import re
+
+    texto = re.sub(r"<think>.*?</think>", "", texto or "", flags=re.DOTALL)
+    if "</think>" in texto:
+        texto = texto.rsplit("</think>", 1)[1]
+    return texto.strip()
 
 
 @ferramenta(
