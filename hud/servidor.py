@@ -187,6 +187,24 @@ class Hud:
             def do_GET(self):
                 caminho = self.path.split("?")[0]
 
+                # Painel do modo combate (dados da partida de LoL): só o próprio PC vê
+                if caminho == "/combate.json":
+                    if not self._local():
+                        return self._negar()
+                    try:
+                        from ferramentas import lol
+
+                        dados = lol.dados_combate()
+                    except Exception:
+                        dados = {"em_jogo": False}
+                    corpo = json.dumps(dados).encode()
+                    self.send_response(200)
+                    self.send_header("Content-Type", "application/json; charset=utf-8")
+                    self.send_header("Content-Length", str(len(corpo)))
+                    self.end_headers()
+                    self.wfile.write(corpo)
+                    return
+
                 # Microfones do PC (para escolher no HUD): só o próprio PC vê
                 if caminho == "/microfones":
                     if not self._local():

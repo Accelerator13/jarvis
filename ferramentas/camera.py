@@ -37,6 +37,10 @@ URLS_MODELO_GESTOS = [
 
 ao_chegar = []        # funções chamadas com o texto da saudação
 ao_gesto = []         # funções chamadas com (gesto, descrição) para o HUD mostrar
+ao_mao = []           # holograma com a mão: funções chamadas com a posição da mão (~10x por segundo)
+ao_intruso = []       # modo vigilância: funções chamadas com (texto, caminho da foto)
+
+_mao_no_holograma = {"ligado": False}
 
 
 # ---------------------------------------------------------------- lógica (testável sem câmera)
@@ -95,9 +99,18 @@ def _ler_estado():
         return {}
 
 
-def configuracao():
-    cam = _ler_estado().get("camera") or {}
-    return {"presenca": bool(cam.get("presenca")), "gestos": bool(cam.get("gestos"))}
+_cache = {"quando": 0.0, "valor": None}
+
+
+def configuracao(agora=None):
+    """Lê o estado.json no máximo 1x por segundo (o laço da câmera pergunta a cada quadro)."""
+    agora = time.monotonic() if agora is None else agora
+    if _cache["valor"] is None or agora - _cache["quando"] >= 1.0:
+        cam = _ler_estado().get("camera") or {}
+        _cache["valor"] = {"presenca": bool(cam.get("presenca")), "gestos": bool(cam.get("gestos")),
+                           "vigilancia": bool(cam.get("vigilancia"))}
+        _cache["quando"] = agora
+    return dict(_cache["valor"])
 
 
 def _salvar(**mudancas):
@@ -106,6 +119,7 @@ def _salvar(**mudancas):
     cam.update(mudancas)
     estado["camera"] = cam
     ARQ_ESTADO.write_text(json.dumps(estado), encoding="utf-8")
+    _cache["valor"] = None
 
 
 # ---------------------------------------------------------------- câmera de verdade
@@ -141,6 +155,69 @@ def _avisar(lista, *args):
             pass
 
 
+class Vigilancia:
+    """Modo vigilância: só "arma" depois que você sai da frente do PC; aí, se aparecer um rosto,
+    dispara (foto + bloqueio + aviso no celular), no máximo uma vez por minuto."""
+
+    def __init__(self, sem_ninguem_para_armar=20.0, intervalo=60.0):
+        self.sem_ninguem_para_armar = sem_ninguem_para_armar
+        self.intervalo = intervalo
+        self.armado = False
+        self.ultimo_rosto = None
+        self.ultimo_disparo = None
+        self.vistos = []
+        self.disparos = 0
+
+    def ligar(self, agora):
+        self.armado, self.ultimo_rosto, self.vistos = False, agora, []
+
+    def atualizar(self, rosto, agora):
+        """Devolve True quando deve disparar."""
+        self.vistos = (self.vistos + [bool(rosto)])[-3:]
+        if rosto:
+            self.ultimo_rosto = agora
+        if not self.armado:
+            if self.ultimo_rosto is None or agora - self.ultimo_rosto >= self.sem_ninguem_para_armar:
+                self.armado = True
+            return False
+        if sum(self.vistos) >= 2 and (self.ultimo_disparo is None or agora - self.ultimo_disparo >= self.intervalo):
+            self.ultimo_disparo = agora
+            self.disparos += 1
+            return True
+        return False
+
+
+_vigia = {"obj": None}
+
+
+def _pasta_vigilancia():
+    from pathlib import Path
+
+    base = Path.home() / "Pictures"
+    if not base.exists():
+        base = Path.home() / "Imagens"
+    pasta = base / "Jarvis Vigilancia"
+    pasta.mkdir(parents=True, exist_ok=True)
+    return pasta
+
+
+def mao_no_holograma(pontos, categoria):
+    """Pontos da mão (MediaPipe) -> o que o holograma precisa: posição, pinça, tamanho e pose."""
+    if not pontos:
+        return None
+    import math
+
+    def dist(a, b):
+        return math.hypot(pontos[a][0] - pontos[b][0], pontos[a][1] - pontos[b][1])
+
+    tamanho = max(dist(0, 9), 1e-3)  # punho até a base do dedo médio
+    pinca = dist(4, 8) / tamanho < 0.35  # polegar encostando no indicador
+    x = sum(pontos[i][0] for i in (0, 5, 9, 13, 17)) / 5
+    y = sum(pontos[i][1] for i in (0, 5, 9, 13, 17)) / 5
+    pose = "pinca" if pinca else {"Open_Palm": "aberta", "Closed_Fist": "punho"}.get(categoria, "outra")
+    return {"x": round(1 - x, 4), "y": round(y, 4), "tamanho": round(tamanho, 4), "pose": pose}
+
+
 def _laco():
     import cv2
 
@@ -161,8 +238,9 @@ def _laco():
     try:
         while True:
             cfg = configuracao()
-            if not (cfg["presenca"] or cfg["gestos"]):
-                break  # as duas desligadas: solta a câmera (a luz apaga)
+            mao = _mao_no_holograma["ligado"]
+            if not (cfg["presenca"] or cfg["gestos"] or cfg["vigilancia"] or mao):
+                break  # tudo desligado: solta a câmera (a luz apaga)
 
             if camera is None:
                 camera = cv2.VideoCapture(indice, cv2.CAP_DSHOW if os.name == "nt" else 0)
@@ -171,14 +249,14 @@ def _laco():
                     time.sleep(10)  # webcam ocupada por outro programa: tenta de novo depois
                     continue
 
-            if cfg["gestos"] and reconhecedor is None:
+            if (cfg["gestos"] or mao) and reconhecedor is None:
                 import mediapipe as mp
                 from mediapipe.tasks.python import BaseOptions, vision
 
                 reconhecedor = vision.GestureRecognizer.create_from_options(vision.GestureRecognizerOptions(
                     base_options=BaseOptions(model_asset_path=str(_modelo_gestos())),
                     running_mode=vision.RunningMode.VIDEO, num_hands=1))
-            elif not cfg["gestos"] and reconhecedor is not None:
+            elif not (cfg["gestos"] or mao) and reconhecedor is not None:
                 reconhecedor.close()
                 reconhecedor = None
 
@@ -190,14 +268,23 @@ def _laco():
                 continue
             agora = time.monotonic()
 
-            if cfg["presenca"] and agora >= proxima_checagem_rosto:
-                proxima_checagem_rosto = agora + 1.5
+            if (cfg["presenca"] or cfg["vigilancia"]) and agora >= proxima_checagem_rosto:
+                proxima_checagem_rosto = agora + (1.0 if cfg["vigilancia"] else 1.5)
                 cinza = cv2.cvtColor(cv2.resize(quadro, (320, 240)), cv2.COLOR_BGR2GRAY)
                 rostos = rosto_detector.detectMultiScale(cinza, scaleFactor=1.15, minNeighbors=5,
                                                          minSize=(40, 40))
-                minutos = presenca.atualizar(len(rostos) > 0, agora)
-                if minutos is not None:
-                    _avisar(ao_chegar, saudacao(minutos, NOME_USUARIO, time.localtime().tm_hour))
+                if cfg["presenca"] and not cfg["vigilancia"]:
+                    minutos = presenca.atualizar(len(rostos) > 0, agora)
+                    if minutos is not None:
+                        _avisar(ao_chegar, saudacao(minutos, NOME_USUARIO, time.localtime().tm_hour))
+                if cfg["vigilancia"]:
+                    if _vigia["obj"] is None:
+                        _vigia["obj"] = Vigilancia()
+                        _vigia["obj"].ligar(agora)
+                    if _vigia["obj"].atualizar(len(rostos) > 0, agora):
+                        _disparar_vigilancia(cv2, quadro)
+                else:
+                    _vigia["obj"] = None
 
             if reconhecedor is not None:
                 rgb = cv2.cvtColor(quadro, cv2.COLOR_BGR2RGB)
@@ -210,6 +297,10 @@ def _laco():
                         categoria = melhor.category_name
                 if resultado.hand_landmarks:
                     pontos = [(p.x, p.y) for p in resultado.hand_landmarks[0]]
+                if mao:  # controlando o holograma: a mão vira um "mouse 3D" e os gestos normais param
+                    _avisar(ao_mao, mao_no_holograma(pontos, categoria))
+                    time.sleep(0.07)
+                    continue
                 gesto = catalogo.classificar(categoria, pontos)
                 centro = (sum(pontos[i][0] for i in (0, 5, 9, 13, 17)) / 5) if pontos else None
 
@@ -238,11 +329,32 @@ def _laco():
             reconhecedor.close()
 
 
+def _disparar_vigilancia(cv2, quadro):
+    from datetime import datetime
+
+    caminho = _pasta_vigilancia() / f"{datetime.now():%Y-%m-%d %H-%M-%S}.jpg"
+    try:
+        cv2.imwrite(str(caminho), quadro)
+    except Exception:
+        caminho = None
+    bloqueou = False
+    if os.getenv("JARVIS_VIGILANCIA_BLOQUEIA", "1") != "0" and os.name == "nt":
+        try:
+            import ctypes
+
+            bloqueou = bool(ctypes.windll.user32.LockWorkStation())
+        except Exception:
+            pass
+    texto = (f"Alguém apareceu na frente do seu PC às {datetime.now():%H:%M}."
+             + (" Bloqueei a tela." if bloqueou else "") + (" Tirei uma foto." if caminho else ""))
+    _avisar(ao_intruso, texto, str(caminho) if caminho else None)
+
+
 def iniciar():
-    """Liga a câmera se presença ou gestos estiverem ativados (chamado ao abrir e ao mudar)."""
+    """Liga a câmera se presença, gestos, vigilância ou a mão no holograma estiverem ativados."""
     global _thread
     cfg = configuracao()
-    if not (cfg["presenca"] or cfg["gestos"]):
+    if not (cfg["presenca"] or cfg["gestos"] or cfg["vigilancia"] or _mao_no_holograma["ligado"]):
         return
     with _trava:
         if _thread is None or not _thread.is_alive():
@@ -296,3 +408,52 @@ def controle_por_gestos(ligar):
                 "me faz ouvir. São 14 no total: diga 'me mostra os gestos' para ver o guia. "
                 "Na primeira vez eu baixo o modelo de gestos, uns 8 MB.")
     return "Gestos desligados." + ("" if configuracao()["presenca"] else " A câmera foi liberada.")
+
+
+@ferramenta(
+    "Liga ou desliga o modo vigilância: quando você sai, a webcam fica de olho; se alguém aparecer na "
+    "frente do PC, o Jarvis bloqueia a tela, tira uma foto (fica só no seu PC, em Imagens/Jarvis "
+    "Vigilancia) e avisa no celular. Ele só começa a vigiar depois que você sai da frente. "
+    "Use para 'liga o modo vigilância', 'vigia meu PC', 'desliga a vigilância'.",
+    parametros={"ligar": {"type": "boolean", "description": "true liga, false desliga"}},
+    obrigatorios=["ligar"],
+)
+def modo_vigilancia(ligar):
+    ligar = _bool(ligar)
+    disparos = _vigia["obj"].disparos if _vigia["obj"] else 0
+    _salvar(vigilancia=ligar)
+    if ligar:
+        _vigia["obj"] = None
+        iniciar()
+        return ("Modo vigilância ligado. Começo a vigiar uns 20 segundos depois que você sair da frente do PC. "
+                "Se alguém aparecer, bloqueio a tela, tiro uma foto e te aviso no celular.")
+    _vigia["obj"] = None
+    resumo = (f" Enquanto você esteve fora, alguém apareceu {disparos} vez(es): as fotos estão em "
+              f"Imagens, pasta Jarvis Vigilancia." if disparos else " Ninguém apareceu enquanto você esteve fora.")
+    return "Modo vigilância desligado." + resumo
+
+
+def relatorio_vigilancia_e_desligar():
+    """Usado pelo 'estou em casa': desliga a vigilância e diz se alguém apareceu."""
+    if not configuracao()["vigilancia"]:
+        return None
+    return modo_vigilancia(False)
+
+
+@ferramenta(
+    "Liga ou desliga o controle do holograma 3D com a mão pela webcam: pinça (polegar no indicador) e "
+    "arrastar gira o holograma, mão aberta aproximando ou afastando dá zoom, punho fechado volta à posição "
+    "inicial. Enquanto estiver ligado, os outros gestos ficam pausados. Use para 'controla o holograma com a "
+    "mão', 'quero mexer no holograma', 'solta o holograma'.",
+    parametros={"ligar": {"type": "boolean", "description": "true liga, false desliga"}},
+    obrigatorios=["ligar"],
+)
+def holograma_com_a_mao(ligar):
+    ligar = _bool(ligar)
+    _mao_no_holograma["ligado"] = ligar
+    if ligar:
+        iniciar()
+        return ("Holograma na sua mão: faça pinça e arraste para girar, abra a mão e aproxime ou afaste para "
+                "dar zoom, feche o punho para centralizar. Diga 'solta o holograma' para sair.")
+    _avisar(ao_mao, None)
+    return "Holograma solto. Os gestos normais voltaram."

@@ -551,6 +551,19 @@ sem pedir confirmação, porque nenhum passo dele é perigoso. Se você colocar 
 avisa para dizer "protocolo chegando em casa" e confirmar. Frases longas como "cheguei atrasado na
 reunião" não ativam.
 
+## Pacote Tony Stark
+
+| Diga | O que acontece |
+|---|---|
+| **"Jarvis, faz um diagnóstico completo"** | O HUD faz uma varredura animada (processador, memória, placa de vídeo, disco, internet, IA local e microfone), cada item com NOMINAL, ATENÇÃO ou FALHA, e ele fala o resultado |
+| **"Jarvis, relatório"** (ou "briefing") | Cartões holográficos com clima, agenda, lembretes, e-mails, clientes para cobrar, vagas salvas, notícias de tecnologia e o estado do PC; ele fala um resumo curto |
+| **"Controla o holograma com a mão"** | Liga o 3D e a webcam vira um "mouse 3D": **pinça** (polegar no indicador) e arrastar gira, **mão aberta** aproximando ou afastando dá zoom, **punho** volta ao centro. Os outros gestos ficam pausados. **"Solta o holograma"** sai |
+| **"Liga o modo vigilância"** | Quando você sai da frente do PC (uns 20 s), ele começa a vigiar pela webcam. Se alguém aparecer: bloqueia a tela, tira uma foto (em Imagens, pasta *Jarvis Vigilancia*, só no seu PC), avisa no celular e diz "Acesso não autorizado". Ao dizer **"estou em casa"** ele desliga e conta se alguém apareceu. O protocolo "saindo de casa" já liga. `JARVIS_VIGILANCIA_BLOQUEIA=0` não bloqueia a tela |
+| **"Modo combate"** | Painel pequeno, sempre por cima do LoL, com o próximo dragão e Barão (piscando quando faltam 45 s), ouro, KDA, farm por minuto e placar. Deixe o jogo em **Sem bordas** nas opções de vídeo. **"Desliga o modo combate"** fecha |
+| **Interromper** | Enquanto ele fala: **"Hey Jarvis"**, **mão aberta** para a câmera, o botão de microfone ou **Ctrl+Alt+J** cortam a fala na hora, e ele já fica ouvindo |
+
+Também ficou mais rápido para começar a falar: ele fala a primeira frase enquanto já prepara a próxima.
+
 ## Modo F.R.I.D.A.Y.
 
 **"Jarvis, troca para a Friday"** e ela assume: voz feminina, título F.R.I.D.A.Y. no HUD e no celular, e

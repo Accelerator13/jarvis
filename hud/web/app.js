@@ -184,8 +184,21 @@ function tratar(evento) {
         const pedido = (evento.argumentos || {}).ligar;
         window.jarvisHolograma.definir(pedido === undefined ? !window.jarvisHolograma.ligado() : pedido === true || pedido === "true");
       }
+      if (evento.nome === "holograma_com_a_mao" && window.jarvisHolograma) {
+        const pedido = (evento.argumentos || {}).ligar;
+        if (pedido === true || pedido === "true") window.jarvisHolograma.definir(true);
+      }
       break;
     }
+    case "diagnostico":
+      mostrarDiagnostico(evento);
+      break;
+    case "relatorio":
+      mostrarRelatorio(evento.cartoes || []);
+      break;
+    case "mao":
+      atualizarMao(evento);
+      break;
     case "persona":
       document.querySelector(".marca h1, header h1").textContent = evento.titulo;
       document.title = evento.titulo;
@@ -237,6 +250,79 @@ function sequenciaDeChegada() {
   setTimeout(() => tela.classList.add("pronto"), rapido ? 0 : 250 + linhas.length * 330);
   setTimeout(() => tela.classList.add("saindo"), rapido ? 2500 : 4600);
   setTimeout(() => tela.remove(), rapido ? 2800 : 5400);
+}
+
+/* ---------------- diagnóstico completo: varredura animada ---------------- */
+const NOMES_ESTADO = { ok: "NOMINAL", atencao: "ATENÇÃO", falha: "FALHA" };
+let fecharDiagnostico = null;
+function mostrarDiagnostico(evento) {
+  let painel = $("diagnostico");
+  if (evento.fase === "inicio" || !painel) {
+    painel?.remove();
+    $("relatorio")?.remove();
+    painel = document.createElement("section");
+    painel.id = "diagnostico";
+    painel.className = "painel-holo";
+    painel.setAttribute("aria-live", "polite");
+    painel.innerHTML = `<h2>Diagnóstico dos sistemas</h2><div class="varredura"></div><ol class="itens-diag"></ol><p class="resumo-diag">Varrendo...</p>`;
+    document.body.appendChild(painel);
+    clearTimeout(fecharDiagnostico);
+  }
+  if (evento.fase === "item" && evento.item) {
+    const i = evento.item;
+    const li = document.createElement("li");
+    li.className = `diag-${i.estado}`;
+    const valor = typeof i.valor === "number" ? Math.max(4, Math.min(100, i.valor)) : 100;
+    li.innerHTML = `<span class="diag-nome">${escapar(i.nome)}</span><span class="diag-estado">${NOMES_ESTADO[i.estado] || i.estado}</span>
+      <div class="barra-diag"><i style="--v:${valor}%"></i></div><small>${escapar(i.detalhe)}</small>`;
+    painel.querySelector(".itens-diag").appendChild(li);
+  }
+  if (evento.fase === "fim") {
+    painel.querySelector(".resumo-diag").textContent = evento.resumo || "";
+    painel.classList.add("concluido");
+    fecharDiagnostico = setTimeout(() => painel.remove(), 14000);
+    painel.addEventListener("click", () => painel.remove());
+  }
+}
+
+/* ---------------- relatório: cartões holográficos ---------------- */
+function mostrarRelatorio(cartoes) {
+  $("relatorio")?.remove();
+  $("diagnostico")?.remove();
+  if (!cartoes.length) return;
+  const painel = document.createElement("section");
+  painel.id = "relatorio";
+  painel.className = "painel-holo largo";
+  painel.innerHTML = `<h2>Relatório · Stark Industries</h2><div class="cartoes"></div><button type="button" class="fechar-holo">Fechar</button>`;
+  cartoes.forEach((c, n) => {
+    const cartao = document.createElement("article");
+    cartao.className = "cartao-holo";
+    cartao.style.animationDelay = `${n * 0.18}s`;
+    cartao.innerHTML = `<h3>${escapar(c.titulo)}</h3>` + c.linhas.map((l) => `<p>${escapar(l)}</p>`).join("");
+    painel.querySelector(".cartoes").appendChild(cartao);
+  });
+  document.body.appendChild(painel);
+  painel.querySelector(".fechar-holo").addEventListener("click", () => painel.remove());
+  setTimeout(() => painel.remove(), 45000);
+}
+
+/* ---------------- holograma com a mão: cursor ---------------- */
+function atualizarMao(evento) {
+  window.jarvisMao = { ...evento, quando: performance.now() };
+  let cursor = $("cursor-mao");
+  if (evento.pose === "fora" || evento.x === undefined) {
+    cursor?.remove();
+    return;
+  }
+  if (!cursor) {
+    cursor = document.createElement("div");
+    cursor.id = "cursor-mao";
+    cursor.setAttribute("aria-hidden", "true");
+    document.querySelector(".centro").appendChild(cursor);
+  }
+  cursor.style.left = `${evento.x * 100}%`;
+  cursor.style.top = `${evento.y * 100}%`;
+  cursor.dataset.pose = evento.pose;
 }
 
 function conectar() {

@@ -38,6 +38,8 @@ class Ouvido:
 
         self.fila = queue.Queue()
         self.pausado = False
+        self._fila_interrupcao = None
+        self._trava_detector = threading.Lock()
         self.ao_nivel = None  # o HUD recebe o volume da sua voz enquanto você fala
         self._forcar = threading.Event()  # tecla de atalho / botão: ativa sem "Hey Jarvis"
         self.dispositivo = microfone
@@ -53,9 +55,39 @@ class Ouvido:
     def _ao_receber_audio(self, dados, frames, tempo, status):
         if not self.pausado:
             self.fila.put(dados[:, 0].copy())
+        elif self._fila_interrupcao is not None:  # o Jarvis está falando: só procura "Hey Jarvis"
+            self._fila_interrupcao.put(dados[:, 0].copy())
 
-    def _bloco(self):
-        return self.fila.get()
+    def vigiar_interrupcao(self, ao_interromper, limiar=None):
+        """Enquanto o Jarvis fala, se ouvir "Hey Jarvis" chama ao_interromper() (que corta a fala)."""
+        limiar = max(0.5, limiar or self.limiar_ativacao)
+        fila = queue.Queue()
+        self._fila_interrupcao = fila
+
+        def vigiar():
+            with self._trava_detector:
+                self.detector.reset()
+            while self._fila_interrupcao is fila:
+                try:
+                    bloco = fila.get(timeout=0.2)
+                except queue.Empty:
+                    continue
+                with self._trava_detector:
+                    nota = self.detector.predict(bloco)["hey_jarvis"]
+                if nota >= limiar:
+                    self._fila_interrupcao = None
+                    with self._trava_detector:
+                        self.detector.reset()
+                    ao_interromper()
+                    return
+
+        threading.Thread(target=vigiar, daemon=True, name="vigia-interrupcao").start()
+
+    def parar_vigia_interrupcao(self):
+        self._fila_interrupcao = None
+
+    def _bloco(self, timeout=None):
+        return self.fila.get(timeout=timeout)
 
     def _limpar_fila(self):
         while not self.fila.empty():
@@ -112,7 +144,10 @@ class Ouvido:
 
     def _calibrar(self, segundos=1.5):
         print("Medindo o barulho do ambiente, fique em silêncio um instante...")
-        niveis = [self._volume(self._bloco()) for _ in range(int(segundos / SEG_POR_BLOCO))]
+        try:  # microfone que abre mas não manda som não pode travar o Jarvis para sempre
+            niveis = [self._volume(self._bloco(timeout=3)) for _ in range(int(segundos / SEG_POR_BLOCO))]
+        except queue.Empty:
+            raise RuntimeError("o microfone não mandou som nenhum") from None
         ruido = float(np.median(niveis))
         # mínimo mais baixo = percebe voz mais baixa (microfones com supressão de ruído medem quase 0)
         limiar = max(ruido * 2.5, LIMIAR_VOZ_MINIMO)
@@ -137,7 +172,8 @@ class Ouvido:
         while True:
             bloco = self._bloco()
             recentes.append(bloco)
-            pontuacao = self.detector.predict(bloco)["hey_jarvis"]
+            with self._trava_detector:
+                pontuacao = self.detector.predict(bloco)["hey_jarvis"]
             if self._forcar.is_set():
                 self._forcar.clear()
                 self.detector.reset()

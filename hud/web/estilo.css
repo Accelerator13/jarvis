@@ -358,3 +358,54 @@ body.gravando .btn-falar { background: rgba(255, 77, 109, 0.18); border-color: #
 .lista-mic button:hover, .lista-mic button:focus-visible { background: var(--ciano-fraco); }
 .lista-mic button[aria-current="true"] { border-color: var(--ciano); color: var(--ciano-forte); }
 .lista-mic small { font-family: var(--mono); font-size: 11px; letter-spacing: 0.12em; color: var(--ciano); white-space: nowrap; }
+
+/* painéis holográficos: diagnóstico e relatório */
+.painel-holo {
+  position: fixed; z-index: 40; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  width: min(560px, calc(100vw - 32px)); max-height: calc(100vh - 80px); overflow-y: auto;
+  padding: 22px 24px; border: 1px solid var(--ciano); background: rgba(2, 12, 20, 0.92);
+  box-shadow: 0 0 40px rgba(79, 216, 255, 0.25), inset 0 0 30px rgba(79, 216, 255, 0.08);
+  animation: entrar 0.3s ease-out; backdrop-filter: blur(6px);
+}
+.painel-holo.largo { width: min(980px, calc(100vw - 32px)); }
+.painel-holo h2 { font-family: var(--mono); font-size: 16px; letter-spacing: 0.3em; text-transform: uppercase; color: var(--ciano-forte); margin-bottom: 14px; }
+.varredura { height: 2px; background: linear-gradient(90deg, transparent, var(--ciano), transparent); background-size: 40% 100%; background-repeat: no-repeat; animation: varrer 1.1s linear infinite; margin-bottom: 12px; }
+.painel-holo.concluido .varredura { animation: none; background: var(--ciano); opacity: 0.4; }
+@keyframes varrer { from { background-position: -40% 0; } to { background-position: 140% 0; } }
+.itens-diag { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.itens-diag li { display: grid; align-items: center; min-height: 0; grid-template-columns: 1fr auto; gap: 4px 12px; animation: entrar 0.35s ease-out; }
+.itens-diag .diag-nome { font-family: var(--mono); letter-spacing: 0.1em; text-transform: uppercase; font-size: 13px; }
+.itens-diag .diag-estado { font-family: var(--mono); font-size: 12px; letter-spacing: 0.15em; }
+.itens-diag small { grid-column: 1 / -1; color: var(--texto-suave); font-size: 13px; }
+.barra-diag { grid-column: 1 / -1; height: 4px; background: rgba(79, 216, 255, 0.12); }
+.barra-diag i { display: block; height: 100%; width: var(--v); background: var(--ciano); animation: encher 0.8s ease-out; }
+@keyframes encher { from { width: 0; } }
+.diag-ok .diag-estado { color: var(--ciano); }
+.diag-atencao .diag-estado { color: var(--ambar); }
+.diag-atencao .barra-diag i { background: var(--ambar); }
+.diag-falha .diag-estado { color: #ff4d6d; }
+.diag-falha .barra-diag i { background: #ff4d6d; }
+.resumo-diag { margin-top: 14px; font-size: 15px; color: var(--texto); }
+.cartoes { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+.cartao-holo {
+  padding: 12px 14px; border: 1px solid var(--linha); background: rgba(79, 216, 255, 0.05);
+  opacity: 0; animation: cartao 0.5s ease-out forwards;
+}
+.cartao-holo h3 { font-family: var(--mono); font-size: 12px; letter-spacing: 0.2em; text-transform: uppercase; color: var(--ciano); margin-bottom: 6px; }
+.cartao-holo p { font-size: 13px; line-height: 1.45; color: var(--texto); margin-bottom: 4px; }
+@keyframes cartao { from { opacity: 0; transform: translateY(10px) scale(0.98); } to { opacity: 1; transform: none; } }
+.fechar-holo {
+  margin-top: 14px; font-family: var(--mono); letter-spacing: 0.2em; text-transform: uppercase; font-size: 13px;
+  background: var(--ciano-fraco); color: var(--ciano-forte); border: 1px solid var(--linha); padding: 10px 22px; cursor: pointer;
+}
+#cursor-mao {
+  position: absolute; z-index: 6; width: 34px; height: 34px; margin: -17px 0 0 -17px; border-radius: 50%;
+  border: 2px solid var(--ciano); box-shadow: 0 0 14px rgba(79, 216, 255, 0.7); pointer-events: none;
+  transition: left 0.08s linear, top 0.08s linear, transform 0.15s;
+}
+#cursor-mao[data-pose="pinca"] { transform: scale(0.6); background: rgba(79, 216, 255, 0.35); }
+#cursor-mao[data-pose="aberta"] { transform: scale(1.3); }
+#cursor-mao[data-pose="punho"] { border-color: var(--ambar); }
+@media (prefers-reduced-motion: reduce) {
+  .varredura, .barra-diag i, .cartao-holo { animation: none; opacity: 1; }
+}

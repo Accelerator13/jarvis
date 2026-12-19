@@ -148,7 +148,41 @@ GUARDAS = {
     "cheguei_em_casa": re.compile(r"\b(cheg\w*|volt\w*|casa)\b"),
     "ligar_pc_pelo_celular": re.compile(r"\b(ligar?|celular|wake|wol|remot\w*)\b"),
     "definir_cidade": re.compile(r"\b(cidade|moro|morar|sou de|clima)\b"),
+    "modo_vigilancia": re.compile(r"\b(vigi\w*|segur\w*|proteg\w*|sai\w*|guarda\w*)\b"),
+    "holograma_com_a_mao": re.compile(r"\b(holograma|mao|maos|solta|pega|segura|mexer)\b"),
+    "modo_combate": re.compile(r"\b(combate|painel|jogo|lol|partida|overlay)\b"),
 }
+
+# Atalhos diretos (sem passar pela IA) para os comandos "de filme": frase -> (ferramenta, argumentos)
+ATALHOS = [
+    (re.compile(r"^(?:faz|faca|roda|rodar|inicia|iniciar|executa|executar|quero)?\s*(?:um |o |uma )?"
+                r"(?:diagnostico|checagem|varredura)(?: completo| completa| geral)?(?: dos sistemas| do pc)?$"),
+     "diagnostico_completo", {}),
+    (re.compile(r"^(?:me )?(?:da |de |manda |quero )?(?:um |o )?(?:relatorio|briefing)(?: completo| geral| do dia)?$"),
+     "relatorio_stark", {}),
+    (re.compile(r"^(?:liga|ligar|ativa|ativar|entra|entrar|abre|abrir)?\s*(?:o )?modo combate$"),
+     "modo_combate", {"ligar": True}),
+    (re.compile(r"^(?:desliga|desligar|desativa|desativar|sai|sair|fecha|fechar)\s+(?:do |o )?modo combate$"),
+     "modo_combate", {"ligar": False}),
+    (re.compile(r"^(?:liga|ligar|ativa|ativar|entra|entrar)?\s*(?:o )?modo (?:de )?vigilancia$|^vigia (?:o |meu )?pc$"),
+     "modo_vigilancia", {"ligar": True}),
+    (re.compile(r"^(?:desliga|desligar|desativa|desativar|sai|sair)\s+(?:do |o |a )?(?:modo (?:de )?)?vigilancia$"),
+     "modo_vigilancia", {"ligar": False}),
+    (re.compile(r"^(?:quero )?(?:controla|controlar|mexer|mexe|pega|pegar|segura|segurar)\s+(?:no |o )?holograma"
+                r"(?: com a mao| na mao)?$|^holograma (?:com a|na) mao$"),
+     "holograma_com_a_mao", {"ligar": True}),
+    (re.compile(r"^(?:solta|soltar|larga|largar)\s+(?:o )?holograma$"), "holograma_com_a_mao", {"ligar": False}),
+]
+
+
+def atalho_direto(texto):
+    """'Jarvis, faz um diagnóstico completo' -> ('diagnostico_completo', {}). Senão None."""
+    palavras = [p for p in _normalizar(texto).split() if p not in ("jarvis", "friday", "por", "favor", "ai")]
+    t = " ".join(palavras)
+    for padrao, nome, argumentos in ATALHOS:
+        if padrao.search(t):
+            return nome, dict(argumentos)
+    return None
 
 
 def ferramenta_fora_de_contexto(nome, texto):
@@ -467,6 +501,12 @@ class Cerebro:
         cidade = pedido_de_cidade(texto)
         if cidade:  # "minha cidade é Uberlândia": salva direto
             saida = self._executar("definir_cidade", {"cidade": cidade})
+            self.historico += [{"role": "user", "content": texto}, {"role": "assistant", "content": saida}]
+            return saida
+
+        direto = atalho_direto(texto)
+        if direto:  # diagnóstico, relatório, modo combate, vigilância, holograma com a mão
+            saida = self._executar(*direto)
             self.historico += [{"role": "user", "content": texto}, {"role": "assistant", "content": saida}]
             return saida
 

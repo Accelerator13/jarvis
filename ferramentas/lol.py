@@ -164,3 +164,50 @@ def iniciar_vigia():
         return
     _vigia = threading.Thread(target=_vigiar, daemon=True)
     _vigia.start()
+
+
+# ---------- modo combate: painel por cima do jogo ----------
+
+ao_combate = []  # o HUD registra aqui a função que abre/fecha a janelinha (recebe True/False)
+
+
+def dados_combate():
+    """O que o painel de combate mostra (lido da API local do jogo, só leitura)."""
+    dados = _dados()
+    if not dados:
+        return {"em_jogo": False}
+    ativo, eu = dados["activePlayer"], _eu(dados)
+    t, dragao, barao, n_drag, n_bar = _proximos_objetivos(dados)
+    resposta = {"em_jogo": True, "tempo": t, "dragao": dragao, "barao": barao,
+                "ouro": int(ativo.get("currentGold", 0)), "nivel": ativo.get("level")}
+    if eu:
+        s = eu.get("scores", {})
+        nosso, deles = _placar(dados, eu.get("team", "ORDER"))
+        minutos = max(t / 60, 1)
+        resposta.update({
+            "campeao": eu.get("championName"), "kda": [s.get("kills", 0), s.get("deaths", 0), s.get("assists", 0)],
+            "cs": s.get("creepScore", 0), "cs_min": round(s.get("creepScore", 0) / minutos, 1),
+            "placar": [nosso, deles], "morto": bool(eu.get("isDead")),
+            "renasce": int(eu.get("respawnTimer", 0) or 0),
+        })
+    return resposta
+
+
+@ferramenta(
+    "Liga ou desliga o modo combate: um painel pequeno, sempre por cima do League of Legends, com o tempo "
+    "do próximo dragão e Barão, seu ouro, KDA, farm por minuto e o placar. Use para 'modo combate', "
+    "'liga o painel do jogo', 'desliga o modo combate'. O jogo precisa estar em tela cheia sem bordas "
+    "(Borderless) para o painel aparecer por cima.",
+    {"ligar": {"type": "boolean", "description": "true liga, false desliga"}},
+    ["ligar"],
+)
+def modo_combate(ligar):
+    ligar = ligar.lower() in ("true", "sim", "1", "liga") if isinstance(ligar, str) else bool(ligar)
+    if not ao_combate:
+        return "O modo combate precisa do Jarvis HUD aberto (o painel é uma janela do HUD)."
+    for funcao in list(ao_combate):
+        funcao(ligar)
+    if ligar:
+        return ("Modo combate ativado: painel no canto de cima da tela, por cima do jogo. Deixe o LoL em "
+                "'Sem bordas' nas opções de vídeo para ele aparecer. Diga 'desliga o modo combate' para fechar.")
+    return "Modo combate desativado."

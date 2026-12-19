@@ -125,6 +125,32 @@ def main():
             return False
 
         janela.events.closing += ao_fechar
+
+        # Modo combate: janelinha transparente, sem borda e sempre por cima do jogo (canto superior direito)
+        combate = {"janela": None}
+
+        def alternar_combate(ligar):
+            if ligar and combate["janela"] is None:
+                largura = 260
+                try:
+                    tela = webview.screens[0]
+                    x = tela.width - largura - 20
+                except Exception:
+                    x = 1600
+                opcoes = dict(width=largura, height=190, x=x, y=60, frameless=True, on_top=True,
+                              easy_drag=True, background_color="#02060b")
+                endereco = url.rstrip("/") + "/combate.html"
+                try:  # focus=False: clicar no painel não tira o foco do jogo (pywebview mais novo)
+                    combate["janela"] = webview.create_window("Jarvis Combate", endereco, focus=False, **opcoes)
+                except TypeError:
+                    combate["janela"] = webview.create_window("Jarvis Combate", endereco, **opcoes)
+            elif not ligar and combate["janela"] is not None:
+                combate["janela"].destroy()
+                combate["janela"] = None
+
+        from ferramentas import lol
+
+        lol.ao_combate.append(alternar_combate)
         icone = None
         try:
             icone = bandeja.iniciar_bandeja(mostrar_ou_esconder, hud.pedir_ativacao, sair, ATALHO.upper())

@@ -21,9 +21,10 @@
   },
 
   "saindo de casa": {
-    "frase": "Protocolo saindo de casa ativado. Tudo desligado e o PC bloqueado. Até logo, senhor.",
+    "frase": "Protocolo saindo de casa ativado. Tudo desligado, PC bloqueado e vigilância ligada. Até logo, senhor.",
     "passos": [
       {"ferramenta": "controlar_casa", "argumentos": {"dispositivo": "tudo", "acao": "desligar"}},
+      {"ferramenta": "modo_vigilancia", "argumentos": {"ligar": true}},
       {"ferramenta": "bloquear_pc", "argumentos": {}}
     ]
   },

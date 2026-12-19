@@ -241,6 +241,39 @@ function ajustar() {
 }
 window.addEventListener("resize", ajustar);
 
+/* ---------------- mão controlando o holograma ---------------- */
+// Pinça + arrastar = gira; mão aberta mais perto/longe da câmera = zoom; punho = volta ao centro.
+const controle = { giroX: 0, giroY: 0, zoom: 1, alvoZoom: 1, anterior: null, tamanhoBase: null };
+function lerMao() {
+  const m = window.jarvisMao;
+  if (!m || m.pose === "fora" || performance.now() - m.quando > 600) {
+    controle.anterior = null;
+    controle.tamanhoBase = null;
+    return;
+  }
+  if (m.pose === "pinca") {
+    if (controle.anterior) {
+      controle.giroY += (m.x - controle.anterior.x) * 6;
+      controle.giroX += (m.y - controle.anterior.y) * 4;
+      controle.giroX = Math.max(-1.2, Math.min(1.2, controle.giroX));
+    }
+    controle.anterior = { x: m.x, y: m.y };
+  } else {
+    controle.anterior = null;
+  }
+  if (m.pose === "aberta") {
+    controle.tamanhoBase = controle.tamanhoBase || m.tamanho;
+    controle.alvoZoom = Math.max(0.6, Math.min(1.8, m.tamanho / controle.tamanhoBase));
+  } else {
+    controle.tamanhoBase = null;
+  }
+  if (m.pose === "punho") {
+    controle.giroX *= 0.85;
+    controle.giroY *= 0.85;
+    controle.alvoZoom = 1;
+  }
+}
+
 /* ---------------- animação ---------------- */
 const parado = matchMedia("(prefers-reduced-motion: reduce)").matches;
 let ultimo = performance.now(), giro = 0;
@@ -305,6 +338,12 @@ function animar(agora) {
   disco.rotation.z = giro * 0.2;
   disco.material.opacity = 0.08 + energia * 0.1;
   grupo.position.y = Math.sin(t * 0.8) * 0.08; // flutuando
+
+  lerMao();
+  controle.zoom += (controle.alvoZoom - controle.zoom) * 0.15;
+  grupo.rotation.x += (controle.giroX - grupo.rotation.x) * 0.25;
+  grupo.rotation.y += (controle.giroY - grupo.rotation.y) * 0.25;
+  grupo.scale.setScalar(controle.zoom);
 
   renderer.render(cena, camera);
 }

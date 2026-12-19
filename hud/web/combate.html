@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jarvis · Combate</title>
+<style>
+  :root { --ciano: #4fd8ff; --ouro: #ffb547; --vermelho: #ff4d6d; --texto: #d7f4ff; --suave: #87a9bd; }
+  html, body { margin: 0; background: transparent; overflow: hidden; }
+  body { font: 13px/1.3 "Share Tech Mono", "Consolas", monospace; color: var(--texto); user-select: none; }
+  .painel {
+    margin: 6px; padding: 10px 12px; border: 1px solid rgba(79, 216, 255, 0.45); border-radius: 10px;
+    background: rgba(2, 10, 18, 0.78); box-shadow: 0 0 18px rgba(79, 216, 255, 0.25);
+  }
+  .topo { display: flex; justify-content: space-between; letter-spacing: 0.2em; color: var(--ciano); font-size: 11px; margin-bottom: 6px; }
+  .linha { display: flex; justify-content: space-between; gap: 10px; padding: 2px 0; }
+  .linha b { font-weight: 400; color: var(--suave); }
+  .pronto { color: var(--ouro); }
+  .perto { color: var(--vermelho); animation: piscar 1s steps(2) infinite; }
+  .fora { color: var(--suave); text-align: center; padding: 8px 0; }
+  @keyframes piscar { 50% { opacity: 0.35; } }
+</style>
+</head>
+<body>
+<div class="painel">
+  <div class="topo"><span>JARVIS · COMBATE</span><span id="tempo">--:--</span></div>
+  <div id="conteudo"><div class="fora">Aguardando uma partida de LoL...</div></div>
+</div>
+<script>
+const $ = (id) => document.getElementById(id);
+const mmss = (s) => `${Math.floor(Math.max(0, s) / 60)}:${String(Math.floor(Math.max(0, s) % 60)).padStart(2, "0")}`;
+function objetivo(nome, quando, agora) {
+  const falta = quando - agora;
+  const classe = falta <= 0 ? "pronto" : falta <= 45 ? "perto" : "";
+  const texto = falta <= 0 ? "DISPONÍVEL" : `em ${mmss(falta)}`;
+  return `<div class="linha"><b>${nome}</b><span class="${classe}">${texto}</span></div>`;
+}
+async function atualizar() {
+  try {
+    const d = await (await fetch("/combate.json", { cache: "no-store" })).json();
+    if (!d.em_jogo) {
+      $("tempo").textContent = "--:--";
+      $("conteudo").innerHTML = '<div class="fora">Aguardando uma partida de LoL...</div>';
+      return;
+    }
+    $("tempo").textContent = mmss(d.tempo);
+    let html = objetivo("Dragão", d.dragao, d.tempo) + objetivo("Barão", d.barao, d.tempo);
+    html += `<div class="linha"><b>Ouro</b><span>${d.ouro}</span></div>`;
+    if (d.kda) {
+      html += `<div class="linha"><b>KDA</b><span>${d.kda.join("/")}</span></div>`;
+      html += `<div class="linha"><b>Farm</b><span>${d.cs} (${d.cs_min}/min)</span></div>`;
+      html += `<div class="linha"><b>Placar</b><span>${d.placar[0]} x ${d.placar[1]}</span></div>`;
+      if (d.morto) html += `<div class="linha"><b>Renasce</b><span class="perto">${d.renasce}s</span></div>`;
+    }
+    $("conteudo").innerHTML = html;
+  } catch {
+    $("conteudo").innerHTML = '<div class="fora">Sem conexão com o Jarvis.</div>';
+  }
+}
+atualizar();
+setInterval(atualizar, 1000);
+</script>
+</body>
+</html>

@@ -11,6 +11,7 @@ import os
 import re
 import tempfile
 import threading
+import time
 
 import sounddevice as sd
 
@@ -30,6 +31,22 @@ def limpar_para_fala(texto):
     texto = re.sub(r"^\s*[-•]\s*", "", texto, flags=re.MULTILINE)
     texto = texto.replace("°C", " graus").replace("%", " por cento")
     return " ".join(texto.split())
+
+
+def dividir_em_partes(texto, minimo=60):
+    """Primeira frase sozinha (para começar a falar logo); o resto em pedaços de ~60+ letras."""
+    frases = [f for f in re.split(r"(?<=[.!?…;:])\s+", texto) if f.strip()]
+    if len(frases) <= 1:
+        return [texto]
+    partes, atual = [frases[0]], ""
+    for frase in frases[1:]:
+        atual = f"{atual} {frase}".strip()
+        if len(atual) >= minimo:
+            partes.append(atual)
+            atual = ""
+    if atual:
+        partes.append(atual)
+    return partes
 
 
 def envelope(audio, taxa, passo=0.03):
@@ -70,6 +87,8 @@ class Fala:
         self.tom = tom
         self.efeito_ia = efeito_ia
         self.trava = threading.Lock()  # evita duas falas ao mesmo tempo (ex.: lembrete + resposta)
+        self._parar = threading.Event()
+        self.falando = False
         self.ao_falar = None  # o HUD recebe o "desenho" do volume da fala pra animar o reator
 
     def _gerar_edge(self, texto, caminho):
@@ -93,36 +112,80 @@ class Fala:
         motor.say(texto)
         motor.runAndWait()
 
+    # ---------- falar ----------
+
+    def _audio_da_parte(self, parte, numero):
+        """Gera a voz de um pedaço (Edge TTS + efeito de IA). Devolve o áudio em float32."""
+        caminho = os.path.join(tempfile.gettempdir(), f"jarvis_fala_{os.getpid()}_{numero % 4}.mp3")
+        self._gerar_edge(parte, caminho)
+        audio = ler_mp3(caminho, TAXA_FALA)
+        try:
+            audio = efeito.aplicar(audio, TAXA_FALA, self.efeito_ia)
+        except Exception as erro:  # efeito falhou: fala sem efeito mesmo
+            self._avisar("aplicar o efeito de IA", erro, reserva=False)
+        return audio
+
+    def _tocar(self, audio):
+        """Toca e espera acabar, mas para na hora se alguém pedir (parar())."""
+        if self.ao_falar:
+            try:
+                self.ao_falar(envelope(audio, TAXA_FALA), 0.03)
+            except Exception:
+                pass
+        sd.play(audio, TAXA_FALA)
+        duracao = len(audio) / TAXA_FALA
+        fim = time.monotonic() + duracao + 0.3
+        while time.monotonic() < fim and not self._parar.is_set():
+            time.sleep(0.04)
+        if self._parar.is_set():
+            sd.stop()
+        else:
+            sd.wait()
+
     def falar(self, texto):
+        """Fala o texto. Frase por frase: enquanto toca uma, já gera a próxima (começa a falar mais cedo)."""
         texto = limpar_para_fala(texto)
         if not texto:
             return
         with self.trava:
-            caminho = os.path.join(tempfile.gettempdir(), "jarvis_fala.mp3")
-            etapa = "gerar a voz da Microsoft (Edge TTS)"
+            self._parar.clear()
+            self.falando = True
+            partes = dividir_em_partes(texto)
             try:
-                self._gerar_edge(texto, caminho)
-                etapa = "ler o áudio gerado"
-                audio = ler_mp3(caminho, TAXA_FALA)
-                etapa = "aplicar o efeito de IA"
-                try:
-                    audio = efeito.aplicar(audio, TAXA_FALA, self.efeito_ia)
-                except Exception as erro:  # efeito falhou: fala sem efeito mesmo
-                    self._avisar("aplicar o efeito de IA", erro, reserva=False)
-                etapa = "tocar o áudio"
-                if self.ao_falar:
-                    try:
-                        self.ao_falar(envelope(audio, TAXA_FALA), 0.03)
-                    except Exception:
-                        pass
-                sd.play(audio, TAXA_FALA)
-                sd.wait()
+                from concurrent.futures import ThreadPoolExecutor
+
+                with ThreadPoolExecutor(max_workers=1) as gerador:
+                    proxima = gerador.submit(self._audio_da_parte, partes[0], 0)
+                    for i in range(len(partes)):
+                        try:
+                            audio = proxima.result()
+                        except Exception as erro:
+                            self._avisar("gerar a voz da Microsoft (Edge TTS)", erro)
+                            self._falar_windows(" ".join(partes[i:]))
+                            return
+                        if i + 1 < len(partes):
+                            proxima = gerador.submit(self._audio_da_parte, partes[i + 1], i + 1)
+                        self._tocar(audio)
+                        if self._parar.is_set():
+                            proxima.cancel()
+                            return
             except Exception as erro:
-                self._avisar(etapa, erro)
+                self._avisar("tocar o áudio", erro)
                 try:
                     self._falar_windows(texto)
                 except Exception as erro2:
                     print(f"(não consegui falar: {erro2})")
+            finally:
+                self.falando = False
+
+    def parar(self):
+        """Interrompe a fala agora ("Hey Jarvis", mão aberta, botão ou atalho enquanto ele fala)."""
+        if self.falando:
+            self._parar.set()
+            try:
+                sd.stop()
+            except Exception:
+                pass
 
     def _avisar(self, etapa, erro, reserva=True):
         if not getattr(self, "_avisou", False):

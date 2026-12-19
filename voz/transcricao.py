@@ -32,14 +32,25 @@ class Transcritor:
     def __init__(self, modelo="large-v3-turbo"):
         print(f"Carregando o Whisper ({modelo})... na primeira vez ele baixa o modelo, aguarde.")
         try:
-            self.modelo = WhisperModel(modelo, device="cuda", compute_type="int8_float16")
+            self.modelo = self._abrir(modelo, device="cuda", compute_type="int8_float16")
             self.dispositivo = "GPU"
         except Exception as erro:
             print(f"Não consegui usar a GPU ({erro}).")
             print("Usando o processador com um modelo menor. Veja o README para ativar a GPU.")
-            self.modelo = WhisperModel("small", device="cpu", compute_type="int8")
+            self.modelo = self._abrir("small", device="cpu", compute_type="int8")
             self.dispositivo = "CPU"
         print(f"Whisper pronto na {self.dispositivo}.")
+
+    @staticmethod
+    def _abrir(modelo, **opcoes):
+        """Usa o modelo já baixado sem consultar a internet (abre mais rápido e funciona offline);
+        só baixa se ainda não tiver."""
+        try:
+            return WhisperModel(modelo, local_files_only=True, **opcoes)
+        except Exception as erro:
+            if "cuda" in str(erro).lower() or "cublas" in str(erro).lower() or "cudnn" in str(erro).lower():
+                raise  # problema da placa de vídeo, não de download
+            return WhisperModel(modelo, **opcoes)
 
     def transcrever_rapido(self, audio):
         """Versão ligeira (sem busca em feixe), usada pra perceber o nome "Jarvis" em frases curtas."""

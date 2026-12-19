@@ -187,6 +187,14 @@ def cheguei_em_casa():
         except Exception:
             pass
     partes = _status_da_chegada()
+    try:  # estava vigiando o PC? desliga e conta se alguém apareceu
+        from . import camera
+
+        vigilancia = camera.relatorio_vigilancia_e_desligar()
+        if vigilancia:
+            partes.append(vigilancia)
+    except Exception:
+        pass
     chave, protocolo = achar(PROTOCOLO_CHEGADA)
     if chave and not tem_perigo(chave):
         passos, _ = _passos_validos(protocolo)

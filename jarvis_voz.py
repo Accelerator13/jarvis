@@ -152,34 +152,56 @@ def main(hud=None):
     treinos.ao_mudar_idioma.append(trocar_idioma)
     fala.ao_falar = hud.envelope_fala
     hud.estado("iniciando", "Carregando o reconhecimento de voz")
+    logging.info("INICIO: carregando o Whisper")
     transcritor = Transcritor(WHISPER_MODELO)
+    logging.info("INICIO: Whisper pronto na %s", transcritor.dispositivo)
     hud.estado("iniciando", "Calibrando o microfone")
     from ferramentas import microfone
 
     try:
         ouvido = Ouvido(microfone=microfone.resolver(MICROFONE), limiar_ativacao=LIMIAR_ATIVACAO)
-    except Exception as erro:  # microfone salvo desconectado: volta para o padrão do Windows
-        print(f"Não consegui abrir o microfone escolhido ({erro}). Usando o padrão do Windows.")
-        hud.aviso("O microfone escolhido não abriu: usando o padrão do Windows.")
+    except Exception as erro:  # microfone salvo desconectado ou mudo: volta para o padrão do Windows
+        logging.warning("INICIO: microfone escolhido falhou (%s), usando o padrão", erro)
+        print(f"Não consegui usar o microfone escolhido ({erro}). Usando o padrão do Windows.")
+        hud.aviso("O microfone escolhido não funcionou: usando o padrão do Windows.")
         ouvido = Ouvido(microfone=None, limiar_ativacao=LIMIAR_ATIVACAO)
+    logging.info("INICIO: microfone pronto")
     microfone.ao_trocar.append(ouvido.trocar_microfone)
     ouvido.ao_nivel = hud.nivel
-    hud.ao_ativar = ouvido.forcar_ativacao  # botão de microfone do HUD e menu da bandeja
+    def ativar_ou_interromper():
+        if fala.falando:
+            interromper()
+        else:
+            ouvido.forcar_ativacao()
+
+    hud.ao_ativar = ativar_ou_interromper  # botão de microfone do HUD e menu da bandeja
     from hud.bandeja import registrar_atalho
 
-    if registrar_atalho(ATALHO, ouvido.forcar_ativacao):
+    if registrar_atalho(ATALHO, ativar_ou_interromper):
         print(f"Atalho pra falar: {ATALHO.upper()}")
     jarvis = Cerebro(modo_voz=True)
     jarvis.ao_usar_ferramenta = hud.ferramenta
+
+    interrompido = {"sim": False}
+
+    def interromper():
+        """'Hey Jarvis', mão aberta, botão ou atalho enquanto ele fala: cala na hora e escuta."""
+        if fala.falando:
+            interrompido["sim"] = True
+            logging.info("FALA interrompida")
+            fala.parar()
+            ouvido.forcar_ativacao()
 
     def dizer(texto):
         print(f"Jarvis: {texto}\n")
         hud.resposta(texto)
         hud.estado("falando")
         ouvido.pausar()
+        ouvido.vigiar_interrupcao(interromper)
         try:
             fala.falar(texto)
         finally:
+            ouvido.parar_vigia_interrupcao()
             ouvido.retomar()
 
     def processar(texto):
@@ -261,6 +283,18 @@ def main(hud=None):
 
     protocolos.ao_chegar.append(hud.chegada)
 
+    # Animações e cartões que as ferramentas mandam para o HUD (diagnóstico, relatório...)
+    from ferramentas import diagnostico, eventos
+
+    eventos.ao_evento.append(lambda tipo, **dados: hud.emitir(tipo, **dados))
+
+    def microfone_ok():
+        ativo = bool(getattr(ouvido.stream, "active", True))
+        nome = microfone.atual() or "padrão do Windows"
+        return ativo, (f"{nome}, ouvindo" if ativo else f"{nome} parado")
+
+    diagnostico.verificar_microfone = microfone_ok
+
     # Orçamentos parados: avisa uma vez por dia (de manhã) quem precisa ser cobrado
     from ferramentas import orcamentos
 
@@ -284,6 +318,16 @@ def main(hud=None):
     gestos.ao_pedir_escuta.append(ouvido.forcar_ativacao)
     gestos.ao_falar.append(lambda texto: dizer(texto))
     camera.ao_gesto.append(lambda gesto, descricao: getattr(hud, "aviso", lambda t: None)(descricao))
+    camera.ao_gesto.append(lambda gesto, descricao: interromper() if gesto == "mao_aberta" else None)
+    camera.ao_mao.append(lambda dados: hud.emitir("mao", **(dados or {"pose": "fora"})))
+
+    def alguem_no_pc(texto, foto):
+        logging.info("VIGILANCIA: %s (%s)", texto, foto)
+        hud.aviso(texto)
+        push.enviar_em_segundo_plano("Alerta de segurança", texto)
+        dizer("Acesso não autorizado detectado. Este computador está sob proteção do Jarvis.")
+
+    camera.ao_intruso.append(alguem_no_pc)
     camera.iniciar()
 
     # Coach LoL: só no modo HUD (o coach manda os avisos pro servidor do HUD)
@@ -354,10 +398,12 @@ def main(hud=None):
 
     print("Aquecendo a IA...")
     hud.estado("iniciando", "Aquecendo a IA")
+    inicio_ia = time.monotonic()
     try:
         jarvis.aquecer()
-    except Exception:
-        pass
+        logging.info("INICIO: IA carregada em %.1fs", time.monotonic() - inicio_ia)
+    except Exception as erro:
+        logging.warning("INICIO: não consegui aquecer a IA (%s)", erro)
 
     from ferramentas import briefing
 
@@ -390,42 +436,54 @@ def main(hud=None):
 
     _threading.Thread(target=avisar_atualizacao, daemon=True).start()
 
+    def escutar_uma_vez():
+        """Espera um chamado e atende. Devolve False quando o usuário pediu para desligar."""
+        print('🎙  Diga "Jarvis" ou "Hey Jarvis"...')
+        hud.estado("aguardando")
+        chamada = ouvido.esperar_ativacao(verificar=hud.comando_digitado,
+                                          ouvir_nome=ouvir_nome if ATIVACAO_PT else None)
+
+        if isinstance(chamada, str):  # comando digitado no HUD
+            return processar(chamada)
+
+        if isinstance(chamada, float) and not ouvido.ultima_forcada and not voz_do_dono(ouvido.ultimo_audio):
+            return True  # "Hey Jarvis" de outra voz (TV, visita): ignora
+
+        bipe()
+        pedido = chamada[1] if isinstance(chamada, tuple) else ""
+        if len(pedido.split()) >= 2:  # "Jarvis, que horas são?": o pedido veio junto
+            if not processar(pedido):
+                return False
+            audio = depois_da_resposta()
+        else:
+            print("👂 Ouvindo...")
+            hud.estado("ouvindo")
+            audio = ouvido.gravar_comando()
+
+        while audio is not None:  # conversa continua enquanto você seguir falando
+            bipe(660, 80)
+            hud.estado("transcrevendo")
+            texto = transcritor.transcrever(audio)
+            if not texto:
+                print("(não entendi nada)\n")
+                break
+            if not processar(texto):
+                return False
+            audio = depois_da_resposta()
+        return True
+
+    logging.info("INICIO: pronto, esperando o 'Jarvis'")
     try:
         while True:
-            print('🎙  Diga "Jarvis" ou "Hey Jarvis"...')
-            hud.estado("aguardando")
-            chamada = ouvido.esperar_ativacao(verificar=hud.comando_digitado,
-                                              ouvir_nome=ouvir_nome if ATIVACAO_PT else None)
-
-            if isinstance(chamada, str):  # comando digitado no HUD
-                if not processar(chamada):
+            try:
+                if not escutar_uma_vez():
                     return True
-                continue
-
-            if isinstance(chamada, float) and not ouvido.ultima_forcada and not voz_do_dono(ouvido.ultimo_audio):
-                continue  # "Hey Jarvis" de outra voz (TV, visita): ignora
-
-            bipe()
-            pedido = chamada[1] if isinstance(chamada, tuple) else ""
-            if len(pedido.split()) >= 2:  # "Jarvis, que horas são?": o pedido veio junto
-                if not processar(pedido):
-                    return True
-                audio = depois_da_resposta()
-            else:
-                print("👂 Ouvindo...")
-                hud.estado("ouvindo")
-                audio = ouvido.gravar_comando()
-
-            while audio is not None:  # conversa continua enquanto você seguir falando
-                bipe(660, 80)
-                hud.estado("transcrevendo")
-                texto = transcritor.transcrever(audio)
-                if not texto:
-                    print("(não entendi nada)\n")
-                    break
-                if not processar(texto):
-                    return True
-                audio = depois_da_resposta()
+            except KeyboardInterrupt:
+                raise
+            except Exception as erro:  # um erro num pedido não pode derrubar o Jarvis inteiro
+                logging.exception("ERRO no laço principal: %s", erro)
+                hud.aviso(f"Tive um problema ({erro}), mas continuo ouvindo.")
+                time.sleep(1)
     except KeyboardInterrupt:
         print("\nAté logo.")
         return True
