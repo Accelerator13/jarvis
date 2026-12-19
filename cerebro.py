@@ -135,6 +135,23 @@ NUMEROS = {"um": 1, "uma": 1, "dois": 2, "duas": 2, "tres": 3, "cinco": 5, "dez"
            "vinte": 20, "trinta": 30, "quarenta": 40, "sessenta": 60}
 
 
+def pedido_de_gestos(texto):
+    """'Modo gestos' / 'liga os gestos' -> True; 'desliga os gestos' -> False; senão None.
+    (Mostrar/trocar gestos continua com a IA.)"""
+    palavras = [p for p in _normalizar(texto).split() if p not in ("jarvis", "friday", "por", "favor")]
+    t = " ".join(palavras)
+    if len(palavras) > 6 or not re.search(r"\bgestos?\b", t):
+        return None
+    if re.search(r"\b(mostra|quais|guia|lista|troca|muda|quando|faz|fizer|mais|opcoes|padrao)\b", t):
+        return None
+    if re.search(r"\b(desliga|desligar|desative|desativa|desativar|para|parar|tira|sai|sair|chega)\b", t):
+        return False
+    if re.fullmatch(r"(o |a )?(modo (de |por )?gestos?|gestos?|controle (de |por )?gestos?)", t) or re.search(
+            r"\b(liga|ligar|ativa|ativar|ative|abre|abrir|inicia|iniciar|entra|entrar|usar|usa|quero)\b", t):
+        return True
+    return None
+
+
 def pedido_de_energia(texto):
     """'desliga o computador', 'reinicia o PC em 10 minutos' -> {'acao': ..., 'minutos': ...}."""
     t = _normalizar(texto)
@@ -273,6 +290,12 @@ class Cerebro:
                 self.pendente = ("executar_protocolo", {"nome": protocolo}, descricao)
             self.historico += [{"role": "user", "content": texto}, {"role": "assistant", "content": resposta}]
             return resposta
+
+        gestos = pedido_de_gestos(texto)
+        if gestos is not None:  # "modo gestos": liga direto, sem depender da IA
+            saida = self._executar("controle_por_gestos", {"ligar": gestos})
+            self.historico += [{"role": "user", "content": texto}, {"role": "assistant", "content": saida}]
+            return saida
 
         if pedido_de_chegada(texto):  # "estou em casa": recepção completa, sem esperar a IA
             saida = self._executar("cheguei_em_casa", {})

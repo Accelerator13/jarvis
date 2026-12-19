@@ -284,7 +284,8 @@ def modo_presenca(ligar):
 @ferramenta(
     "Liga ou desliga o controle por gestos com a mão pela webcam (14 gestos: mão aberta pausa, V passa "
     "a música, joinha muda o volume, indicador faz o Jarvis ouvir, rock, OK, três dedos...). "
-    "Use para 'liga os gestos', 'desliga os gestos'. Para ver todos, use guia_de_gestos.",
+    "Use para 'modo gestos', 'gestos', 'liga os gestos', 'ativa o controle por gestos', 'desliga os gestos'. "
+    "Para ver todos, use guia_de_gestos.",
     parametros={"ligar": {"type": "boolean", "description": "true liga, false desliga"}},
     obrigatorios=["ligar"],
 )

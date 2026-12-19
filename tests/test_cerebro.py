@@ -187,3 +187,19 @@ def test_abrir_o_navegador_vai_direto(monkeypatch):
     monkeypatch.setattr(programas, "_obter_indice", lambda recarregar=False: {"brave": ("Brave", "b.lnk")})
     assert programas.encontrar_certeiro("navegador") == ("Brave", "b.lnk")
     assert cerebro.alvo_de_abrir("Abrir o navegador.") == "navegador"
+
+
+@pytest.mark.parametrize("frase, esperado", [
+    ("Gestos.", True), ("Modo Gestos.", True), ("Jarvis, liga os gestos", True),
+    ("ativa o controle por gestos", True), ("modo de gestos", True), ("desliga os gestos", False),
+    ("sai do modo gestos", False), ("me mostra os gestos", None), ("quais gestos existem", None),
+    ("quando eu fizer rock abre o spotify gesto", None), ("que horas são", None),
+])
+def test_entende_modo_gestos(frase, esperado):
+    assert cerebro.pedido_de_gestos(frase) is esperado
+
+
+def test_modo_gestos_sem_chamar_a_ia(ia, troca_ferramenta):
+    chamadas = troca_ferramenta("controle_por_gestos", "Gestos ligados.")
+    assert cerebro.Cerebro().perguntar("Modo Gestos.") == "Gestos ligados."
+    assert chamadas == [("controle_por_gestos", {"ligar": True})] and ia.pedidos == []
