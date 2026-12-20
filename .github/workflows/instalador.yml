@@ -1,6 +1,9 @@
 # Gera o instalador do Jarvis (Jarvis-Setup-X.Y.Z.exe) e publica na aba Releases.
 #
-# Como usar: aba Actions > "Instalador" > Run workflow > digite a versão (ex.: 1.0.0).
+# Sozinho: a cada push que muda o NOVIDADES.md com uma versão nova no topo ("## 1.8.0"),
+# roda os testes e publica essa versão. O Jarvis instalado percebe em até 30 minutos e
+# pergunta se pode atualizar.
+# Na mão: aba Actions > "Instalador" > Run workflow > digite a versão (ex.: 1.0.0).
 # Ou crie e envie uma tag v1.0.0 pelo GitHub Desktop.
 
 name: Instalador
@@ -14,24 +17,93 @@ on:
         default: "1.0.0"
   push:
     tags: ["v*"]
+    branches: [main]
+    paths: ["NOVIDADES.md"]
 
 permissions:
   contents: write
 
 jobs:
+  versao:
+    runs-on: ubuntu-latest
+    outputs:
+      valor: ${{ steps.versao.outputs.valor }}
+      publicar: ${{ steps.versao.outputs.publicar }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Descobrir a versão
+        id: versao
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ENTRADA: ${{ github.event.inputs.versao }}
+        run: |
+          v="$ENTRADA"
+          if [ -z "$v" ] && [ "${{ github.ref_type }}" = "tag" ]; then v="${GITHUB_REF_NAME#v}"; fi
+          if [ -z "$v" ]; then v=$(grep -m1 -oP '^##\s+v?\K\d+\.\d+\.\d+' NOVIDADES.md || true); fi
+          if ! echo "$v" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+$'; then echo "Versão inválida: '$v'"; exit 1; fi
+          echo "valor=$v" >> "$GITHUB_OUTPUT"
+          if [ "${{ github.event_name }}" = "push" ] && [ "${{ github.ref_type }}" = "branch" ] \
+             && gh release view "v$v" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "A v$v já foi publicada: nada a fazer."
+            echo "publicar=nao" >> "$GITHUB_OUTPUT"
+          else
+            echo "publicar=sim" >> "$GITHUB_OUTPUT"
+          fi
+
+  testes:
+    needs: versao
+    if: needs.versao.outputs.publicar == 'sim'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+      - run: pip install -r requirements-dev.txt
+      - run: python -m pytest -q
+
   instalador:
+    needs: [versao, testes]
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
 
-      - name: Descobrir a versão
+      - name: Versão
         id: versao
         shell: pwsh
         run: |
-          $v = "${{ github.event.inputs.versao }}"
-          if (-not $v) { $v = "${{ github.ref_name }}".TrimStart("v") }
-          if ($v -notmatch '^\d+\.\d+\.\d+$') { throw "Versão inválida: $v (use 1.0.0)" }
-          "valor=$v" >> $env:GITHUB_OUTPUT
+          "valor=${{ needs.versao.outputs.valor }}" >> $env:GITHUB_OUTPUT
+
+      - name: Montar as notas da versão
+        shell: pwsh
+        run: |
+          $v = "${{ steps.versao.outputs.valor }}"
+          $novidades = @()
+          if (Test-Path NOVIDADES.md) {
+            $dentro = $false
+            foreach ($linha in Get-Content NOVIDADES.md -Encoding UTF8) {
+              if ($linha -match '^##\s') { if ($dentro) { break }; $dentro = ($linha -match [regex]::Escape($v)); continue }
+              if ($dentro -and $linha.Trim()) { $novidades += $linha }
+            }
+          }
+          $texto = ""
+          if ($novidades.Count) { $texto = "## Novidades`n" + ($novidades -join "`n") + "`n`n" }
+          $texto += @"
+          ## Instalar
+          1. Baixe o **Jarvis-Setup-$v.exe** aqui embaixo e abra.
+          2. O Windows pode mostrar "O Windows protegeu o computador" (o instalador não é assinado):
+             clique em **Mais informações → Executar assim mesmo**.
+          3. No final, uma janela configura o Python, o Ollama e os modelos de IA (uns 8 GB, só na primeira vez).
+          4. Abra pelo atalho **J.A.R.V.I.S.** e diga: *"Jarvis, que horas são?"*
+
+          Já tem o Jarvis instalado? Ele mesmo avisa da versão nova e pergunta se pode atualizar.
+
+          Requisitos: Windows 10/11 64 bits, ~15 GB livres, 16 GB de RAM recomendado, placa NVIDIA recomendada.
+          Tudo roda local e de graça. Guia completo: [docs/GUIA.md](https://github.com/Accelerator13/jarvis/blob/main/docs/GUIA.md)
+          "@
+          ($texto -split "`n" | ForEach-Object { $_ -replace '^          ', '' }) -join "`n" | Set-Content notas.md -Encoding UTF8
 
       - name: Conferir o código Python
         run: python -m compileall -q .
@@ -70,13 +142,4 @@ jobs:
           tag_name: v${{ steps.versao.outputs.valor }}
           name: J.A.R.V.I.S. ${{ steps.versao.outputs.valor }}
           files: instalador/saida/*.exe
-          body: |
-            ## Instalar
-            1. Baixe o **Jarvis-Setup-${{ steps.versao.outputs.valor }}.exe** aqui embaixo e abra.
-            2. O Windows pode mostrar "O Windows protegeu o computador" (o instalador não é assinado):
-               clique em **Mais informações → Executar assim mesmo**.
-            3. No final, uma janela configura o Python, o Ollama e os modelos de IA (uns 8 GB, só na primeira vez).
-            4. Abra pelo atalho **J.A.R.V.I.S.** e diga: *"Jarvis, que horas são?"*
-
-            Requisitos: Windows 10/11 64 bits, ~15 GB livres, 16 GB de RAM recomendado, placa NVIDIA recomendada.
-            Tudo roda local e de graça. Guia completo: [docs/GUIA.md](https://github.com/Accelerator13/jarvis/blob/main/docs/GUIA.md)
+          body_path: notas.md
