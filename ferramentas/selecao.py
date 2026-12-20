@@ -36,6 +36,32 @@ def _raizes(texto):
     return {p[:5] for p in palavras if len(p) >= 3 and p not in PARADAS}
 
 
+# Modo inglês: palavras comuns dos pedidos em inglês -> a palavra em português que as ferramentas usam
+INGLES = {
+    "open": "abrir", "launch": "abrir", "start": "abrir", "close": "fechar", "quit": "fechar", "kill": "fechar",
+    "play": "tocar", "music": "musica", "song": "musica", "songs": "musica", "playlist": "playlist",
+    "pause": "pausar", "skip": "proxima", "next": "proxima", "previous": "anterior",
+    "volume": "volume", "louder": "volume", "quieter": "volume", "mute": "volume",
+    "weather": "clima", "rain": "chover", "temperature": "temperatura", "time": "hora", "date": "data",
+    "remind": "lembrete", "reminder": "lembrete", "reminders": "lembrete", "note": "anotar", "notes": "anotar",
+    "search": "pesquisar", "google": "pesquisar", "look": "pesquisar", "screen": "tela", "read": "ler",
+    "shutdown": "desligar", "shut": "desligar", "restart": "reiniciar", "lock": "bloquear", "sleep": "suspender",
+    "lights": "luz", "light": "luz", "lamp": "luz", "fan": "ventilador", "house": "casa", "home": "casa",
+    "timer": "timer", "timers": "timer", "alarm": "timer", "minutes": "minutos", "seconds": "segundos",
+    "email": "mail", "emails": "mail", "inbox": "mail", "news": "noticias", "calendar": "agenda",
+    "schedule": "agenda", "meeting": "agenda", "events": "agenda", "camera": "camera", "webcam": "camera",
+    "scan": "escanear", "part": "peca", "component": "peca", "protocol": "protocolo", "phone": "celular",
+    "battery": "bateria", "notifications": "notificacoes", "jobs": "vagas", "job": "vagas", "resume": "curriculo",
+    "budget": "orcamento", "quote": "orcamento", "money": "financas", "expenses": "gastos", "spent": "gastos",
+    "folder": "pasta", "files": "arquivos", "organize": "organizar", "window": "janela", "type": "digitar",
+    "write": "escrever", "copy": "copiar", "clipboard": "transferencia", "focus": "foco", "gestures": "gestos",
+    "hologram": "holograma", "diagnostic": "diagnostico", "diagnostics": "diagnostico", "report": "relatorio",
+    "security": "seguranca", "game": "jogo", "match": "partida", "interview": "entrevista", "english": "ingles",
+    "portuguese": "portugues", "presentation": "apresentacao", "introduce": "apresenta", "week": "semana",
+    "memory": "memoria", "remember": "lembrar", "forget": "esquecer", "message": "mensagem", "whatsapp": "whatsapp",
+    "send": "mandar", "workout": "treino", "practice": "treino", "party": "festa", "arrival": "chegada",
+}
+
 _indice = {}
 
 
@@ -50,7 +76,7 @@ def _raizes_da_ferramenta(nome):
 
 def escolher(texto, recentes=(), extras=()):
     """Nomes das ferramentas relevantes para o pedido (núcleo + as que combinam + as usadas há pouco)."""
-    pedido = _raizes(texto)
+    pedido = _raizes(" ".join(INGLES.get(p, p) for p in re.findall(r"[a-z0-9]+", _normalizar(texto))))
     pontos = {}
     for nome in FERRAMENTAS:
         do_nome, da_descricao = _raizes_da_ferramenta(nome)

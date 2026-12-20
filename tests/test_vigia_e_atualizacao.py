@@ -111,3 +111,97 @@ def test_so_aceita_instalador_do_repositorio_oficial(monkeypatch):
 
     monkeypatch.setattr(atualizacao.requests, "get", lambda *a, **k: Resposta())
     assert atualizacao.ultima_publicada() is None
+
+
+NOTAS_GITHUB = """## Novidades
+- **Modo oficina**: mostre uma peça na webcam
+- Chegada automática: reconhece seu rosto
+- Modo inglês: ouve e responde em inglês
+- Atualização avisada: botão no HUD
+
+## Instalar
+1. Baixe o instalador
+- não é novidade
+"""
+
+
+def test_le_as_novidades_das_notas_do_github():
+    itens = atualizacao.novidades_do_texto(NOTAS_GITHUB)
+    assert itens[0] == "Modo oficina: mostre uma peça na webcam" and len(itens) == 4
+    assert atualizacao.resumo_das_novidades(itens) == (
+        "Novidades: Modo oficina; Chegada automática; Modo inglês e mais 1.")
+    assert atualizacao.resumo_das_novidades([]) == ""
+
+
+def test_le_as_novidades_de_uma_versao_do_arquivo():
+    from pathlib import Path
+
+    texto = (Path(__file__).resolve().parent.parent / "NOVIDADES.md").read_text(encoding="utf-8")
+    assert atualizacao.novidades_do_texto(texto, "1.7.0")[0].startswith("Modo apresentação")
+    assert atualizacao.novidades_do_texto(texto)  # sem versão: a mais nova (a do topo)
+
+
+def test_avisa_de_novo_no_outro_dia(instalado):
+    assert atualizacao.checar_versao_nova("2026-12-19")["versao"] == "1.1.0"
+    assert atualizacao.checar_versao_nova("2026-12-19") is None   # 'depois': não insiste no mesmo dia
+    assert atualizacao.checar_versao_nova("2026-12-20")["versao"] == "1.1.0"
+
+
+def test_frase_de_aviso_fala_as_novidades():
+    frase = atualizacao.frase_de_aviso({"versao": "1.8.0", "novidades": ["Modo oficina: webcam"]}, "senhor")
+    assert frase == ("senhor, há uma atualização disponível: versão 1.8.0. Novidades: Modo oficina. "
+                     "Quer que eu instale agora?")
+
+
+def test_conta_o_que_mudou_depois_de_atualizar(instalado, monkeypatch):
+    novidades = instalado / "NOVIDADES.md"
+    novidades.write_text("## 1.1.0\n- Modo oficina: webcam\n\n## 1.0.3\n- Antiga\n", encoding="utf-8")
+    monkeypatch.setattr(atualizacao, "ARQ_NOVIDADES", novidades)
+    assert atualizacao.recem_atualizado() is None          # primeira vez: só guarda a versão (1.0.3)
+    atualizacao.ARQ_VERSAO.write_text("1.1.0")             # o instalador trocou a versão
+    assert atualizacao.recem_atualizado() == ("Atualização concluída: agora estou na versão 1.1.0. "
+                                              "Novidades: Modo oficina.")
+    assert atualizacao.recem_atualizado() is None          # só uma vez
+
+
+def test_ultima_publicada_traz_as_novidades(monkeypatch):
+    class Resposta:
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return {"tag_name": "v1.8.0", "body": NOTAS_GITHUB, "assets": [
+                {"name": "Jarvis-Setup-1.8.0.exe", "size": 2**20,
+                 "browser_download_url": atualizacao.ORIGEM_PERMITIDA + "v1.8.0/Jarvis-Setup-1.8.0.exe"}]}
+
+    monkeypatch.setattr(atualizacao.requests, "get", lambda *a, **k: Resposta())
+    nova = atualizacao.ultima_publicada()
+    assert nova["versao"] == "1.8.0" and nova["novidades"][1].startswith("Chegada automática")
+
+
+def test_vigia_avisa_quem_se_registrou(instalado, monkeypatch):
+    avisos = []
+    monkeypatch.setattr(atualizacao, "ao_ter_versao_nova", [avisos.append])
+    monkeypatch.setitem(atualizacao._vigia, "thread", None)
+
+    class ThreadNaHora:
+        def __init__(self, target, **_):
+            self.alvo = target
+
+        def start(self):
+            try:
+                self.alvo()
+            except StopIteration:
+                pass
+
+    dormidas = iter([None, StopIteration])  # espera inicial, depois para o laço
+
+    def dormir(_):
+        valor = next(dormidas)
+        if valor is StopIteration:
+            raise StopIteration
+
+    monkeypatch.setattr(atualizacao.threading, "Thread", ThreadNaHora)
+    monkeypatch.setattr(atualizacao.time, "sleep", dormir)
+    atualizacao.iniciar_vigia()
+    assert avisos and avisos[0]["versao"] == "1.1.0"

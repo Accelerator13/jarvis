@@ -451,3 +451,24 @@ body.gravando .btn-falar { background: rgba(255, 77, 109, 0.18); border-color: #
 .timer small { font-family: var(--mono); font-size: 11px; letter-spacing: 0.15em; text-transform: uppercase; color: var(--texto-suave); max-width: 90px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .timer.perto .timer-anel::before { background: conic-gradient(var(--ambar) calc(var(--p) * 1%), rgba(255, 181, 71, 0.15) 0); }
 .timer.perto .timer-anel span { color: var(--ambar); }
+
+/* ---------------- aviso de versão nova ---------------- */
+#atualizacao {
+  position: absolute; top: 84px; left: 50%; transform: translateX(-50%); z-index: 30;
+  width: min(440px, calc(100vw - 32px)); padding: 16px 18px 14px;
+  background: rgba(4, 18, 30, 0.92); border: 1px solid var(--ciano); border-radius: 10px;
+  box-shadow: 0 0 28px rgba(79, 216, 255, 0.28); color: var(--texto); font-family: var(--fonte);
+  animation: atualizacao-entra 0.35s ease-out;
+}
+#atualizacao h2 { margin: 0 0 8px; font-size: 1.05rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ciano-forte); }
+#atualizacao h2 b { color: var(--ambar); margin-left: 6px; }
+#atualizacao ul { margin: 0 0 12px; padding-left: 18px; font-size: 0.95rem; line-height: 1.35; color: var(--texto-suave); }
+#atualizacao .botoes { display: flex; gap: 10px; justify-content: flex-end; }
+#atualizacao button {
+  font: inherit; font-weight: 600; letter-spacing: 0.04em; padding: 6px 14px; border-radius: 6px; cursor: pointer;
+  background: var(--ciano); color: var(--fundo); border: 1px solid var(--ciano);
+}
+#atualizacao button.secundario { background: transparent; color: var(--ciano); }
+#atualizacao button:disabled { opacity: 0.5; cursor: default; }
+@keyframes atualizacao-entra { from { opacity: 0; transform: translate(-50%, -10px); } to { opacity: 1; transform: translate(-50%, 0); } }
+@media (prefers-reduced-motion: reduce) { #atualizacao { animation: none; } }

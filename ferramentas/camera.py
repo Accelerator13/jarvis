@@ -91,6 +91,30 @@ def saudacao(minutos_fora, nome, hora):
     return texto
 
 
+def _janela(texto):
+    """'17:00-23:30' -> (1020, 1410) em minutos do dia. Padrão se vier errado."""
+    try:
+        inicio, fim = (p.strip() for p in str(texto).split("-"))
+        h1, m1 = (int(x) for x in inicio.split(":"))
+        h2, m2 = (int(x) for x in fim.split(":"))
+        return h1 * 60 + m1, h2 * 60 + m2
+    except (ValueError, AttributeError):
+        return 17 * 60, 23 * 60 + 30
+
+
+def deve_rodar_chegada(minutos_fora, quem, agora, ligada, ultimo_dia, janela="17:00-23:30", minimo_fora=120):
+    """Chegada automática: é o dono (pelo rosto), ficou fora um bom tempo, está no horário de chegar
+    em casa e ainda não rodou hoje. `agora` é um datetime."""
+    if not ligada or quem != "dono" or minutos_fora is None or minutos_fora < minimo_fora:
+        return False
+    if ultimo_dia == agora.strftime("%Y-%m-%d"):
+        return False
+    inicio, fim = _janela(janela)
+    minuto = agora.hour * 60 + agora.minute
+    dentro = inicio <= minuto <= fim if inicio <= fim else (minuto >= inicio or minuto <= fim)  # passa da meia-noite
+    return dentro
+
+
 # ---------------------------------------------------------------- configuração salva
 
 def _ler_estado():
@@ -109,7 +133,7 @@ def configuracao(agora=None):
     if _cache["valor"] is None or agora - _cache["quando"] >= 1.0:
         cam = _ler_estado().get("camera") or {}
         _cache["valor"] = {"presenca": bool(cam.get("presenca")), "gestos": bool(cam.get("gestos")),
-                           "vigilancia": bool(cam.get("vigilancia"))}
+                           "vigilancia": bool(cam.get("vigilancia")), "chegada_auto": bool(cam.get("chegada_auto"))}
         _cache["quando"] = agora
     return dict(_cache["valor"])
 
@@ -280,8 +304,11 @@ def _laco():
                     if minutos is not None:
                         from . import rosto
 
-                        if rosto.quem_e(quadro) == "visitante":
+                        quem = rosto.quem_e(quadro)
+                        if quem == "visitante":
                             _avisar(ao_chegar, "Visitante detectado. Olá! Não reconheço você.")
+                        elif _chegada_automatica(minutos, quem, cfg):
+                            pass  # o protocolo de chegada roda em segundo plano e fala a recepção
                         else:
                             _avisar(ao_chegar, saudacao(minutos, NOME_USUARIO, time.localtime().tm_hour))
                 if cfg["vigilancia"]:
@@ -339,6 +366,30 @@ def _laco():
             camera.release()
         if reconhecedor is not None:
             reconhecedor.close()
+
+
+def _chegada_automatica(minutos, quem, cfg, agora=None):
+    """Se for a hora, roda o 'cheguei em casa' sozinho (uma vez por dia). True se rodou."""
+    from datetime import datetime
+
+    agora = agora or datetime.now()
+    ultimo = (_ler_estado().get("camera") or {}).get("chegada_auto_dia")
+    if not deve_rodar_chegada(minutos, quem, agora, cfg.get("chegada_auto"), ultimo,
+                              os.getenv("JARVIS_CHEGADA_HORARIO", "17:00-23:30"),
+                              float(os.getenv("JARVIS_CHEGADA_MIN_FORA", "120") or 120)):
+        return False
+    _salvar(chegada_auto_dia=agora.strftime("%Y-%m-%d"))
+
+    def rodar():
+        try:
+            from . import protocolos
+
+            _avisar(ao_chegar, protocolos.cheguei_em_casa())
+        except Exception as erro:
+            _avisar(ao_chegar, f"Bem-vindo de volta, senhor. (Não consegui rodar a chegada: {erro})")
+
+    threading.Thread(target=rodar, daemon=True, name="chegada-automatica").start()
+    return True
 
 
 def foto_da_camera(espera=3.0):
@@ -429,6 +480,36 @@ def modo_presenca(ligar):
         return ("Modo presença ligado: quando você voltar ao PC depois de um tempo fora, eu te recebo. "
                 "A luz da webcam vai ficar acesa; a imagem não é gravada nem sai do PC.")
     return "Modo presença desligado." + ("" if configuracao()["gestos"] else " A câmera foi liberada.")
+
+
+@ferramenta(
+    "Liga ou desliga a CHEGADA AUTOMÁTICA: no horário de voltar para casa, quando a webcam reconhece o "
+    "rosto do usuário depois de um tempo fora, o Jarvis roda sozinho a recepção 'cheguei em casa' "
+    "(animação, status do dia e protocolo de chegada), uma vez por dia. Use para 'liga a chegada automática', "
+    "'me recebe sozinho quando eu chegar', 'desliga a chegada automática'.",
+    parametros={"ligar": {"type": "boolean", "description": "true liga, false desliga"}},
+    obrigatorios=["ligar"],
+)
+def chegada_automatica(ligar):
+    ligar = _bool(ligar)
+    if not ligar:
+        _salvar(chegada_auto=False)
+        return "Chegada automática desligada. Quando chegar, é só dizer 'Jarvis, estou em casa'."
+    from . import rosto
+
+    try:
+        cadastrado = rosto._dono() is not None
+    except Exception:
+        cadastrado = False
+    if not cadastrado:
+        return ("Para a chegada automática eu preciso reconhecer você: diga primeiro 'Jarvis, aprende o meu "
+                "rosto'. Depois peça de novo para ligar a chegada automática.")
+    _salvar(presenca=True, chegada_auto=True)
+    iniciar()
+    inicio, fim = (f"{m // 60:02d}:{m % 60:02d}" for m in _janela(os.getenv("JARVIS_CHEGADA_HORARIO", "17:00-23:30")))
+    return (f"Chegada automática ligada: entre {inicio} e {fim}, quando eu reconhecer você depois de um "
+            "tempo fora, eu mesmo rodo a recepção de chegada, uma vez por dia. O modo presença ficou ligado "
+            "e a luz da webcam vai ficar acesa.")
 
 
 @ferramenta(

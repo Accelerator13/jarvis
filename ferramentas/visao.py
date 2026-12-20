@@ -26,14 +26,19 @@ def _capturar():
     return buffer.getvalue()
 
 
-def _perguntar_ao_modelo(imagem, pergunta):
+CONTEXTO_TELA = ("Isto é um print da tela do computador do usuário. ", "Responda em português do Brasil, "
+                 "de forma objetiva. Se houver texto importante (como uma mensagem de erro), transcreva a parte "
+                 "relevante.")
+
+
+def _perguntar_ao_modelo(imagem, pergunta, contexto=CONTEXTO_TELA):
+    """contexto = (texto antes da pergunta, texto depois). A webcam usa outro (scanner, oficina)."""
     import ollama
 
+    antes, depois = contexto
     mensagens = [{
         "role": "user",
-        "content": (f"Isto é um print da tela do computador do usuário. {pergunta}\n"
-                    "Responda em português do Brasil, de forma objetiva. Se houver texto importante "
-                    "(como uma mensagem de erro), transcreva a parte relevante."),
+        "content": f"{antes}{pergunta}\n{depois}".strip(),
         "images": [imagem],
     }]
     opcoes = {"temperature": 0.2, "num_predict": 700}

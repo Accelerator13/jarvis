@@ -145,7 +145,7 @@ def main(hud=None):
     def trocar_idioma(idioma):
         transcritor.idioma = idioma
         if idioma == "en":
-            fala.voz, fala.velocidade, fala.tom = os.getenv("JARVIS_VOZ_INGLES", "en-US-AndrewNeural"), "-6%", "+0Hz"
+            fala.voz, fala.velocidade, fala.tom = os.getenv("JARVIS_VOZ_INGLES", "en-US-AndrewMultilingualNeural"), "-6%", "+0Hz"
         else:
             aplicar_persona(personalidade.atual())
 
@@ -432,24 +432,31 @@ def main(hud=None):
     else:
         dizer(f"Sistemas online. Às suas ordens, {NOME_USUARIO}.")
 
-    def avisar_atualizacao():
-        """Uma vez por dia: se houver versão nova do instalador, pergunta se pode instalar."""
-        import time as _time
+    # Atualização: logo depois de instalar, conta o que mudou; e vigia o GitHub (ao abrir e a cada 30 min)
+    from ferramentas import atualizacao
 
-        from ferramentas import atualizacao
+    concluida = atualizacao.recem_atualizado()
+    if concluida:
+        dizer(concluida)
 
-        _time.sleep(20)  # deixa o Jarvis terminar de abrir
-        nova = atualizacao.checar_no_inicio()
-        if nova and not jarvis.pendente:
-            precisa, descricao = ferramentas.prever("atualizar_jarvis", {})
-            if precisa:
-                jarvis.pendente = ("atualizar_jarvis", {}, descricao)
-                dizer(f"{NOME_USUARIO}, há uma atualização disponível: versão {nova['versao']}. "
-                      "Quer que eu instale? Diga: Jarvis, pode atualizar.")
+    def avisar_atualizacao(nova):
+        """Versão nova publicada: pergunta (voz, HUD com botões e celular) e já fica ouvindo o 'sim'."""
+        if jarvis.pendente or fala.falando:
+            return
+        precisa, descricao = ferramentas.prever("atualizar_jarvis", {})
+        if not precisa:
+            return
+        jarvis.pendente = ("atualizar_jarvis", {}, descricao)
+        frase = atualizacao.frase_de_aviso(nova, NOME_USUARIO)
+        hud.emitir("atualizacao", versao=nova["versao"], novidades=(nova.get("novidades") or [])[:6])
+        push.enviar_em_segundo_plano(f"Jarvis {nova['versao']} disponível",
+                                     atualizacao.resumo_das_novidades(nova.get("novidades") or [])
+                                     or "Abra o Jarvis e diga 'pode atualizar'.")
+        dizer(frase)
+        ouvido.forcar_ativacao()  # já escuta: basta dizer "sim" ou "agora não"
 
-    import threading as _threading
-
-    _threading.Thread(target=avisar_atualizacao, daemon=True).start()
+    atualizacao.ao_ter_versao_nova.append(avisar_atualizacao)
+    atualizacao.iniciar_vigia()
 
     def escutar_uma_vez():
         """Espera um chamado e atende. Devolve False quando o usuário pediu para desligar."""

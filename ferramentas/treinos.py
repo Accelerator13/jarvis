@@ -49,6 +49,11 @@ ao_mudar_idioma = []  # funções chamadas com "en" ou "pt" (o modo voz troca vo
 
 
 def _avisar_idioma(idioma):
+    if idioma == "pt":
+        from . import idioma as modo
+
+        if modo.ingles():  # o modo inglês continua ligado: não volta pro português no fim do treino
+            idioma = "en"
     for funcao in list(ao_mudar_idioma):
         try:
             funcao(idioma)

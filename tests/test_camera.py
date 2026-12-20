@@ -61,11 +61,11 @@ def test_ligar_e_desligar_salva_a_escolha(tmp_path, monkeypatch):
     monkeypatch.setattr(camera, "ARQ_ESTADO", tmp_path / "estado.json")
     monkeypatch.setattr(camera, "iniciar", lambda: None)
     monkeypatch.setitem(camera._cache, "valor", None)
-    desligado = {"presenca": False, "gestos": False, "vigilancia": False}
+    desligado = {"presenca": False, "gestos": False, "vigilancia": False, "chegada_auto": False}
     assert camera.configuracao() == desligado  # vem desligado
     camera.modo_presenca(True)
     camera.controle_por_gestos("true")
-    assert camera.configuracao() == {"presenca": True, "gestos": True, "vigilancia": False}
+    assert camera.configuracao() == {"presenca": True, "gestos": True, "vigilancia": False, "chegada_auto": False}
     assert "liberada" not in camera.modo_presenca(False)  # gestos ainda usam a câmera
     assert "liberada" in camera.controle_por_gestos(False)  # as duas desligadas: solta a webcam
     assert camera.configuracao() == desligado

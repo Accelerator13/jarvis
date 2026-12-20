@@ -207,6 +207,9 @@ function tratar(evento) {
     case "scan":
       mostrarScan(evento);
       break;
+    case "atualizacao":
+      mostrarAtualizacao(evento);
+      break;
     case "timers":
       mostrarTimers(evento.lista || []);
       break;
@@ -355,6 +358,30 @@ function desenharTimers() {
   }).join("");
 }
 
+/* ---------------- versão nova do Jarvis ---------------- */
+function mostrarAtualizacao(evento) {
+  $("atualizacao")?.remove();
+  const aviso = document.createElement("section");
+  aviso.id = "atualizacao";
+  aviso.setAttribute("role", "alertdialog");
+  aviso.setAttribute("aria-label", `Versão ${evento.versao} disponível`);
+  const itens = (evento.novidades || []).map((n) => `<li>${escapar(n)}</li>`).join("");
+  aviso.innerHTML = `<h2>Atualização disponível <b>v${escapar(evento.versao)}</b></h2>
+    ${itens ? `<ul>${itens}</ul>` : ""}
+    <div class="botoes"><button type="button" data-r="sim">Atualizar agora</button>
+    <button type="button" data-r="não" class="secundario">Depois</button></div>`;
+  aviso.querySelectorAll("button").forEach((botao) => botao.addEventListener("click", async () => {
+    aviso.querySelectorAll("button").forEach((b) => (b.disabled = true));
+    try {
+      await fetch("/comando", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ texto: botao.dataset.r }) });
+    } catch { /* o aviso some de qualquer jeito */ }
+    aviso.remove();
+  }));
+  document.body.appendChild(aviso);
+  setTimeout(() => aviso.remove(), 120000);
+}
+
 /* ---------------- scanner de objetos pela webcam ---------------- */
 function mostrarScan(evento) {
   let painel = $("scan");
@@ -364,19 +391,20 @@ function mostrarScan(evento) {
     painel = document.createElement("section");
     painel.id = "scan";
     painel.className = "painel-holo";
-    painel.innerHTML = `<h2>Escaneando</h2><div class="scan-foto"><img alt="Imagem da webcam sendo escaneada">
+    painel.innerHTML = `<h2></h2><div class="scan-foto"><img alt="Imagem da webcam sendo escaneada">
       <i class="scan-linha"></i><b class="canto c1"></b><b class="canto c2"></b><b class="canto c3"></b><b class="canto c4"></b></div>
       <p class="resumo-diag">Analisando o objeto...</p>`;
+    painel.querySelector("h2").textContent = evento.titulo || "Escaneando";
     painel.querySelector("img").src = evento.imagem;
     document.body.appendChild(painel);
     return;
   }
   if (!painel) return;
   painel.classList.add("concluido");
-  painel.querySelector("h2").textContent = "Escaneamento concluído";
+  painel.querySelector("h2").textContent = evento.titulo || "Escaneamento concluído";
   painel.querySelector(".resumo-diag").textContent = evento.texto || "";
   painel.addEventListener("click", () => painel.remove());
-  setTimeout(() => painel.remove(), 20000);
+  setTimeout(() => painel.remove(), evento.titulo ? 35000 : 20000);
 }
 
 /* ---------------- blueprint do PC montado ---------------- */

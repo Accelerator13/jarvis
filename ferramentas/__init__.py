@@ -32,4 +32,5 @@ from . import stark  # noqa: F401  (humor, música de entrada, house party, What
 from . import apresentacao  # noqa: F401  (modo apresentação narrado)
 from . import timers  # noqa: F401  (timers holográficos)
 from . import android  # noqa: F401  (celular Android pelo ADB)
+from . import oficina, idioma  # noqa: F401  (modo oficina pela webcam + modo inglês)
 from .registro import schemas, executar, e_perigosa, prever  # noqa: F401

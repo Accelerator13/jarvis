@@ -1,16 +1,22 @@
 """
 Atualização automática (só na versão instalada pelo Jarvis-Setup.exe).
 
-Uma vez por dia, ao abrir, o Jarvis olha a última versão publicada em
-github.com/Accelerator13/jarvis/releases. Se houver uma mais nova, ele avisa:
-"Senhor, há uma atualização disponível: versão 1.1.0. Quer que eu instale?"
-e só instala depois do seu "sim".
+Ao abrir e depois a cada 30 minutos, o Jarvis olha a última versão publicada em
+github.com/Accelerator13/jarvis/releases. Se houver uma mais nova, ele avisa por voz, no HUD
+(com os botões "Atualizar agora" e "Depois") e no celular, já falando as novidades:
+"Senhor, há uma atualização: versão 1.8.0. Novidades: modo oficina... Quer que eu instale?"
+e só instala depois do seu "sim". Cada versão é anunciada no máximo uma vez por dia.
+Depois de atualizar, ao abrir ele conta o que mudou.
+
+As versões saem sozinhas: um push que muda o NOVIDADES.md com uma versão nova no topo faz o
+GitHub Actions rodar os testes, gerar o instalador e publicar.
 
 Para instalar, ele baixa o instalador oficial do GitHub, fecha, roda o instalador em
 modo silencioso (mantendo suas opções e seus dados) e abre de novo sozinho.
 
 A cópia de desenvolvimento (rodando pelo código, sem versao.txt) nunca se atualiza sozinha:
-nela você usa o git. No .env: JARVIS_ATUALIZAR=0 desliga a checagem.
+nela você usa o git. No .env: JARVIS_ATUALIZAR=0 desliga a checagem e
+JARVIS_ATUALIZAR_MIN=30 muda de quanto em quanto tempo ele olha (em minutos).
 """
 
 import json
@@ -19,6 +25,7 @@ import re
 import subprocess
 import tempfile
 import threading
+import time
 from datetime import date
 from pathlib import Path
 
@@ -29,6 +36,7 @@ from .registro import ferramenta
 PASTA = Path(__file__).resolve().parent.parent
 ARQ_VERSAO = PASTA / "versao.txt"  # escrito pelo instalador
 ARQ_ESTADO = PASTA / "estado.json"
+ARQ_NOVIDADES = PASTA / "NOVIDADES.md"
 API = "https://api.github.com/repos/Accelerator13/jarvis/releases/latest"
 ORIGEM_PERMITIDA = "https://github.com/Accelerator13/jarvis/releases/download/"
 
@@ -66,7 +74,46 @@ def ultima_publicada():
     if not url.startswith(ORIGEM_PERMITIDA):  # só aceita o instalador do repositório oficial
         return None
     return {"versao": dados.get("tag_name", "").lstrip("v"), "url": url,
-            "tamanho_mb": instalador.get("size", 0) / 2**20}
+            "tamanho_mb": instalador.get("size", 0) / 2**20,
+            "novidades": novidades_do_texto(dados.get("body") or "")}
+
+
+def _limpar_item(linha):
+    texto = re.sub(r"^\s*[-*•]\s+", "", linha)
+    texto = re.sub(r"[*_`]", "", texto)               # sem markdown na voz
+    texto = re.sub(r"\[([^\]]+)\]\([^)]*\)", r"\1", texto)  # [texto](link) -> texto
+    return texto.strip()
+
+
+def novidades_do_texto(texto, versao=None):
+    """Itens da lista de novidades. Nas notas do GitHub: a seção '## Novidades'.
+    No NOVIDADES.md: a seção '## <versao>' (ou a primeira, sem versao)."""
+    itens, dentro = [], False
+    for linha in (texto or "").splitlines():
+        cabecalho = re.match(r"^##\s+(.*)", linha)
+        if cabecalho:
+            if dentro:
+                break
+            titulo = cabecalho.group(1).strip().lower()
+            if versao:
+                dentro = versao in titulo
+            else:
+                dentro = titulo.startswith("novidades") or bool(re.match(r"v?\d+\.\d+\.\d+", titulo))
+            continue
+        if dentro and re.match(r"^\s*[-*•]\s+", linha):
+            item = _limpar_item(linha)
+            if item:
+                itens.append(item)
+    return itens
+
+
+def resumo_das_novidades(itens, maximo=3):
+    """Os primeiros itens, cada um só até o primeiro ':' (para falar rápido)."""
+    curtos = [i.split(":")[0].rstrip(".") for i in itens[:maximo]]
+    if not curtos:
+        return ""
+    extra = f" e mais {len(itens) - maximo}" if len(itens) > maximo else ""
+    return "Novidades: " + "; ".join(curtos) + extra + "."
 
 
 def _ler_estado():
@@ -76,27 +123,93 @@ def _ler_estado():
         return {}
 
 
-def checar_no_inicio():
-    """Devolve a versão nova (dict) se for para avisar hoje; senão None. Nunca lança erro."""
+def _salvar_estado(estado):
+    try:
+        ARQ_ESTADO.write_text(json.dumps(estado), encoding="utf-8")
+    except OSError:
+        pass
+
+
+def checar_versao_nova(hoje=None):
+    """A versão nova (dict) se for para avisar agora; senão None. Nunca lança erro.
+    Cada versão é anunciada no máximo uma vez por dia (se você disser 'depois', ele lembra amanhã)."""
     if os.getenv("JARVIS_ATUALIZAR", "1") == "0":
         return None
     local = versao_instalada()
     if not local:
         return None
-    estado = _ler_estado()
-    hoje = date.today().isoformat()
-    if estado.get("atualizacao_checada") == hoje:
-        return None
     try:
         nova = ultima_publicada()
     except Exception:
         return None
-    estado["atualizacao_checada"] = hoje
+    if not nova or not mais_nova(nova["versao"], local):
+        return None
+    hoje = hoje or date.today().isoformat()
+    marca = f"{nova['versao']}|{hoje}"
+    estado = _ler_estado()
+    if estado.get("atualizacao_avisada") == marca:
+        return None
+    estado["atualizacao_avisada"] = marca
+    _salvar_estado(estado)
+    return nova
+
+
+checar_no_inicio = checar_versao_nova  # nome antigo
+
+
+def frase_de_aviso(nova, nome="senhor"):
+    texto = f"{nome}, há uma atualização disponível: versão {nova['versao']}."
+    resumo = resumo_das_novidades(nova.get("novidades") or [])
+    if resumo:
+        texto += f" {resumo}"
+    return texto + " Quer que eu instale agora?"
+
+
+def recem_atualizado():
+    """Logo depois de uma atualização: 'Atualização concluída...' com as novidades (uma vez). Senão None."""
+    local = versao_instalada()
+    if not local:
+        return None
+    estado = _ler_estado()
+    anterior = estado.get("versao_anunciada")
+    if anterior == local:
+        return None
+    estado["versao_anunciada"] = local
+    _salvar_estado(estado)
+    if not anterior:  # primeira vez que abre com este recurso: só guarda a versão
+        return None
     try:
-        ARQ_ESTADO.write_text(json.dumps(estado), encoding="utf-8")
+        itens = novidades_do_texto(ARQ_NOVIDADES.read_text(encoding="utf-8"), local)
     except OSError:
-        pass
-    return nova if nova and mais_nova(nova["versao"], local) else None
+        itens = []
+    resumo = resumo_das_novidades(itens)
+    return f"Atualização concluída: agora estou na versão {local}." + (f" {resumo}" if resumo else "")
+
+
+ao_ter_versao_nova = []  # o modo voz registra: recebe o dict da versão nova
+_vigia = {"thread": None}
+
+
+def iniciar_vigia(espera_inicial=20):
+    """Olha o GitHub ao abrir e depois a cada JARVIS_ATUALIZAR_MIN minutos (padrão 30)."""
+    if _vigia["thread"] is not None or not versao_instalada() or os.getenv("JARVIS_ATUALIZAR", "1") == "0":
+        return
+
+    def laco():
+        time.sleep(espera_inicial)
+        while True:
+            nova = checar_versao_nova()
+            if nova:
+                for funcao in list(ao_ter_versao_nova):
+                    try:
+                        funcao(nova)
+                    except Exception:
+                        pass
+            minutos = max(5.0, float(os.getenv("JARVIS_ATUALIZAR_MIN", "30") or 30))
+            time.sleep(minutos * 60)
+
+    _vigia["thread"] = threading.Thread(target=laco, daemon=True, name="vigia-atualizacao")
+    _vigia["thread"].start()
 
 
 def _prever(**_):
@@ -163,5 +276,7 @@ def versao_do_jarvis():
     except Exception:
         return f"Versão instalada: {local}. Não consegui consultar o GitHub agora."
     if nova and mais_nova(nova["versao"], local):
-        return f"Versão instalada: {local}. Já existe a {nova['versao']}: diga 'atualiza o Jarvis'."
+        resumo = resumo_das_novidades(nova.get("novidades") or [])
+        return (f"Versão instalada: {local}. Já existe a {nova['versao']}." + (f" {resumo}" if resumo else "")
+                + " Diga 'atualiza o Jarvis'.")
     return f"Versão {local}, a mais recente."

@@ -1,0 +1,17 @@
+# Novidades do J.A.R.V.I.S.
+
+Cada push que coloca uma versão nova no topo deste arquivo publica o instalador sozinho
+(GitHub Actions). O Jarvis instalado percebe, fala estas novidades e pergunta se pode atualizar.
+
+## 1.8.0
+
+- Modo oficina: mostre uma peça na webcam e ele explica o que é, as especificações e se serve no seu PC
+- Chegada automática: reconhece seu rosto no horário de voltar para casa e roda a recepção sozinho
+- Modo inglês: ouve e responde em inglês sem parar de fazer as tarefas
+- Atualização avisada: versão nova aparece no HUD com botão, no celular e por voz, com as novidades
+
+## 1.7.0
+
+- Modo apresentação: demonstração narrada de 1 minuto
+- Timers holográficos com anel de contagem regressiva no HUD
+- Celular Android pelo ADB: notificações, bateria, arquivos e print

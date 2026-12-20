@@ -200,6 +200,22 @@ ATALHOS = [
                 r"mostra o que (?:voce|vc) sabe fazer)$"),
      "modo_apresentacao", {}),
     (re.compile(r"^cancela(?:r)? (?:o |os )?(?:timer|timers|cronometro)(?: todos)?$"), "cancelar_timer", {}),
+    (re.compile(r"^(?:liga|ligar|ativa|ativar|entra|entrar)?\s*(?:o )?modo ingles$|"
+                r"^(?:fala|falar|conversa|conversar) (?:em|no) ingles(?: comigo)?$|"
+                r"^(?:turn on |switch to |activate )?(?:the )?english mode(?: on)?$|^(?:speak|talk) english(?: with me)?$"),
+     "modo_ingles", {"ligar": True}),
+    (re.compile(r"^(?:desliga|desligar|desativa|desativar|sai|sair)\s+(?:do |o )?modo ingles$|"
+                r"^volta(?:r)? (?:pro|para o|ao|pra) portugues$|^(?:fala|falar) (?:em )?portugues$|"
+                r"^(?:switch to |back to |turn on |go back to )?portuguese(?: mode)?$|^(?:speak|talk) portuguese$|"
+                r"^(?:turn off|stop|disable) (?:the )?english mode$|^english mode off$"),
+     "modo_ingles", {"ligar": False}),
+    (re.compile(r"^(?:liga|ligar|ativa|ativar|entra|entrar|abre|abrir)?\s*(?:o )?modo oficina$|"
+                r"^(?:que|qual) (?:peca|componente) (?:e|eh) (?:essa|esse|essa aqui|esse aqui)$|"
+                r"^(?:explica|analisa) (?:essa|esse) (?:peca|componente)(?: aqui)?$"),
+     "modo_oficina", {}),
+    (re.compile(r"^(?:liga|ligar|ativa|ativar)\s+(?:a )?chegada automatica$"), "chegada_automatica", {"ligar": True}),
+    (re.compile(r"^(?:desliga|desligar|desativa|desativar)\s+(?:a )?chegada automatica$"),
+     "chegada_automatica", {"ligar": False}),
     (re.compile(r"^(?:quanto falta (?:no|pro|para o) timer|quanto tempo falta)$"), "listar_timers", {}),
     (re.compile(r"^(?:status de seguranca|sistemas de defesa|status dos sistemas de defesa|"
                 r"(?:o )?meu pc (?:esta|ta) seguro)$"),
@@ -470,12 +486,10 @@ class Cerebro:
     def _contexto(self):
         """O que muda a cada pedido: hora, anotações, persona e treino."""
         agora = datetime.now()
-        from ferramentas import personalidade, treinos
-
-        from ferramentas import stark
+        from ferramentas import idioma, personalidade, stark, treinos
 
         return (f"Agora é {DIAS[agora.weekday()]}, {agora:%d/%m/%Y}, {agora:%H:%M}."
-                f"{memoria.resumo_para_contexto()}{personalidade.instrucao()}{treinos.instrucao()}"
+                f"{memoria.resumo_para_contexto()}{personalidade.instrucao()}{treinos.instrucao()}{idioma.instrucao()}"
                 f"{stark.instrucao_humor(agora.hour)}")
 
     def _mensagens(self, inicio, so_o_pedido_atual=False):

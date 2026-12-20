@@ -10,7 +10,9 @@ import re
 from . import eventos
 from .registro import ferramenta
 
-PERGUNTA = ("Isto é uma foto da webcam: o usuário está mostrando um objeto para a câmera. Diga em português, "
+CONTEXTO_WEBCAM = ("Isto é uma foto da webcam. ", "")
+
+PERGUNTA = ("O usuário está mostrando um objeto para a câmera. Diga em português, "
             "em no máximo duas frases curtas, o que é o objeto (ignore a pessoa e o fundo). Se for uma peça ou "
             "acessório de computador, diga a marca e o modelo se der para ler. Na ÚLTIMA linha escreva "
             "'BUSCA: ' seguido de 2 a 4 palavras para procurar esse produto no catálogo de uma loja de "
@@ -52,7 +54,7 @@ def escanear_objeto():
     imagem = _jpeg(quadro)
     eventos.emitir("scan", fase="inicio", imagem="data:image/jpeg;base64," + base64.b64encode(imagem).decode())
     try:
-        resposta = visao._perguntar_ao_modelo(imagem, PERGUNTA)
+        resposta = visao._perguntar_ao_modelo(imagem, PERGUNTA, contexto=CONTEXTO_WEBCAM)
     except Exception as erro:
         eventos.emitir("scan", fase="fim", texto="Falha na análise.")
         return f"Não consegui analisar a imagem: {erro}"

@@ -33,7 +33,7 @@ def test_scanner_procura_no_catalogo(monkeypatch):
     monkeypatch.setattr(eventos, "ao_evento", [lambda tipo, **d: emitidos.append((tipo, d.get("fase")))])
     monkeypatch.setattr(camera, "foto_da_camera", lambda: np.zeros((48, 64, 3), dtype=np.uint8))
     monkeypatch.setattr(scanner, "_jpeg", lambda quadro: b"jpeg")
-    monkeypatch.setattr(visao, "_perguntar_ao_modelo", lambda img, p: "Um SSD Kingston NV2.\nBUSCA: ssd kingston")
+    monkeypatch.setattr(visao, "_perguntar_ao_modelo", lambda img, p, **k: "Um SSD Kingston NV2.\nBUSCA: ssd kingston")
     monkeypatch.setattr(orcamentos, "buscar_produto", lambda termo: "SSD Kingston NV2 1TB: R$ 429,90, 3 em estoque.")
     texto = scanner.escanear_objeto()
     assert "Um SSD Kingston NV2." in texto and "R$ 429,90" in texto

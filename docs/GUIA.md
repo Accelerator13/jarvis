@@ -442,12 +442,27 @@ avisar da temperatura" desliga (`vigiar_pc`); `JARVIS_VIGIA_PC=0` desliga de vez
 
 ## Atualização automática
 
-Só na versão instalada pelo `Jarvis-Setup.exe` (ela tem o arquivo `versao.txt`). Uma vez por dia, ao abrir,
-ele consulta a aba Releases do GitHub. Se houver versão nova: *"Senhor, há uma atualização disponível:
-versão 1.1.0. Quer que eu instale?"*. Dizendo **"Jarvis, pode atualizar"**, ele baixa o instalador
-oficial (só aceita o arquivo do repositório `Accelerator13/jarvis`), fecha, instala em silêncio
-mantendo suas opções e dados, e abre de novo. Também dá para pedir: "atualiza o Jarvis" ou
-"qual a sua versão?". `JARVIS_ATUALIZAR=0` desliga a checagem.
+Só na versão instalada pelo `Jarvis-Setup.exe` (ela tem o arquivo `versao.txt`). Ao abrir e depois a cada
+30 minutos, ele consulta a aba Releases do GitHub. Se houver versão nova, ele avisa de três jeitos ao
+mesmo tempo, já contando as novidades:
+
+- **Voz:** *"Senhor, há uma atualização disponível: versão 1.8.0. Novidades: Modo oficina; Chegada
+  automática; Modo inglês. Quer que eu instale agora?"*. Ele já fica ouvindo: é só dizer **"sim"**
+  (ou "agora não").
+- **HUD:** um aviso com a lista de novidades e os botões **Atualizar agora** e **Depois**.
+- **Celular:** uma notificação no app do Jarvis.
+
+Com o "sim", ele baixa o instalador oficial (só aceita o arquivo do repositório `Accelerator13/jarvis`),
+fecha, instala em silêncio mantendo suas opções e dados, abre de novo e conta: *"Atualização concluída:
+agora estou na versão 1.8.0..."*. Se você disser "depois", ele lembra no dia seguinte. Também dá para
+pedir: "atualiza o Jarvis" ou "qual a sua versão?".
+
+No `.env`: `JARVIS_ATUALIZAR=0` desliga a checagem; `JARVIS_ATUALIZAR_MIN=60` muda o intervalo (minutos).
+
+**Como as versões saem:** o arquivo `NOVIDADES.md` tem uma seção por versão (`## 1.8.0` e a lista).
+Um push que coloca uma versão nova no topo dele faz o GitHub Actions rodar os testes, gerar o
+`Jarvis-Setup-1.8.0.exe` e publicar na aba Releases com essas novidades. Push sem versão nova no topo
+não publica nada.
 
 ## Câmera: presença e gestos
 
@@ -585,6 +600,14 @@ Também ficou mais rápido para começar a falar: ele fala a primeira frase enqu
 | **"Timer de 10 minutos pra pizza"** / "me avisa em 30 segundos" | Anel holográfico com contagem regressiva no HUD; no fim ele avisa por voz e no celular. "Quanto falta no timer?" e "cancela o timer" |
 | **"Lê as notificações do celular"**, "quanto de bateria tem o celular?", "manda esse arquivo para o celular", "tira um print do celular" | Celular **Android** pelo ADB. Preparar uma vez: baixe as *platform-tools* do Android (developer.android.com), descompacte em `C:\platform-tools`; no celular ative **Opções do desenvolvedor** (toque 7 vezes em "Número da versão") e **Depuração USB**; ligue no cabo e toque em **Permitir**. Para usar sem fio: **Depuração por Wi-Fi** e `adb pair` uma vez |
 
+### Modo oficina, chegada automática e modo inglês
+
+| Diga | O que acontece |
+|---|---|
+| **"Modo oficina"**, "que peça é essa?", "essa memória serve no meu PC?" | Mostre a peça para a webcam (etiqueta virada para a câmera, com luz). O HUD faz a varredura e a IA de visão explica como um técnico: o que é, modelo, para que serve, especificações, se é compatível com o seu PC e um cuidado ao instalar. Se a loja tiver no catálogo, fala preço e estoque. Se ele detectar o PC errado: `JARVIS_MEU_PC="Ryzen 5 8500G, RTX 3060, 32 GB"` no `.env` |
+| **"Liga a chegada automática"** | Precisa do rosto cadastrado ("aprende o meu rosto"). No horário de chegar em casa (padrão 17:00 às 23:30), quando a webcam reconhece **você** depois de pelo menos 2 horas fora, ele roda sozinho o "cheguei em casa" (animação, status do dia e protocolo de chegada), uma vez por dia. Visitas não disparam. Ajuste no `.env`: `JARVIS_CHEGADA_HORARIO=18:00-23:59` e `JARVIS_CHEGADA_MIN_FORA=120` (minutos) |
+| **"Modo inglês"**, "fala em inglês comigo", "English mode" | Ele passa a ouvir e responder em inglês e continua fazendo tudo (programas, música, clima, timers...). Não corrige você: é para acostumar o ouvido e a fala. **"Portuguese mode"** ou "volta pro português" desfaz. A voz é a multilíngue `en-US-AndrewMultilingualNeural` (troque com `JARVIS_VOZ_INGLES`) |
+
 ## Modo F.R.I.D.A.Y.
 
 **"Jarvis, troca para a Friday"** e ela assume: voz feminina, título F.R.I.D.A.Y. no HUD e no celular, e
@@ -595,7 +618,7 @@ ela te chama de "chefe". Responde também por "Friday". **"Volta o Jarvis"** des
 - **"Simula uma entrevista de front-end"** (ou de React, JavaScript...): ele faz 5 perguntas, uma por vez,
   dá nota de 0 a 10 e diz como melhorar cada resposta.
 - **"Vamos treinar inglês"**: ele passa a ouvir e responder em inglês, corrige seus erros de leve e
-  puxa conversa. `JARVIS_VOZ_INGLES` troca a voz em inglês (padrão `en-US-AndrewNeural`).
+  puxa conversa. `JARVIS_VOZ_INGLES` troca a voz em inglês (padrão `en-US-AndrewMultilingualNeural`).
 - **"Encerra o treino"**: média, pontos fracos e comparação com a última vez (salvo em `treinos.json`).
 - **"Como estou indo nas entrevistas?"** mostra a evolução.
 
