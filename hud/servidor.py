@@ -115,6 +115,7 @@ class Hud:
         self._estado = {"tipo": "estado", "estado": "iniciando", "texto": TEXTOS_ESTADO["iniciando"]}
         self._historico = deque(maxlen=80)
         self._telemetria = None
+        self._timers = None
         self._ultimo_nivel = 0.0
         self.ao_ativar = None  # o modo voz registra aqui: começa a ouvir sem "Hey Jarvis"
         self.ao_coach = None   # recebe os avisos do Coach LoL (POST /coach)
@@ -278,6 +279,13 @@ class Hud:
                         return
                 if caminho == "/":
                     caminho = "/index.html"
+                if caminho == "/painel":  # o painel React usa caminhos relativos: precisa da barra no fim
+                    self.send_response(301)
+                    self.send_header("Location", "/painel/")
+                    self.end_headers()
+                    return
+                if caminho.endswith("/"):
+                    caminho += "index.html"
                 return self._arquivo(caminho)
 
             def _arquivo(self, caminho):
@@ -395,6 +403,8 @@ class Hud:
             iniciais.insert(0, self._persona)
         if self._telemetria:
             iniciais.append(self._telemetria)
+        if self._timers:
+            iniciais.append(self._timers)
         for evento in iniciais:
             fila.put(self._formatar(evento))
 
@@ -428,6 +438,8 @@ class Hud:
             self._historico.append(evento)
         elif tipo == "telemetria":
             self._telemetria = evento
+        elif tipo == "timers":
+            self._timers = evento
         mensagem = self._formatar(evento)
         with self._trava:
             for fila in self._clientes:

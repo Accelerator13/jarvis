@@ -68,6 +68,12 @@ def main():
     celular = os.getenv("JARVIS_CELULAR", "1") != "0"
     hud = Hud(celular=celular)
     url = hud.iniciar()
+    try:
+        from ferramentas import painel
+
+        painel.endereco["base"] = url
+    except Exception:
+        pass
     if hud.url_celular():
         print("Celular: escaneie o QR code no HUD (botão do celular, no topo).")
     telemetria.iniciar(hud)

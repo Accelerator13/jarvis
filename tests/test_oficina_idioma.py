@@ -202,3 +202,15 @@ def test_atalhos_novos(frase, esperado):
 
 def test_treinar_ingles_nao_vira_modo_ingles():
     assert cerebro.atalho_direto("vamos treinar inglês") is None
+
+
+def test_abrir_painel(monkeypatch):
+    from ferramentas import painel
+
+    abertos = []
+    monkeypatch.setattr(painel.webbrowser, "open", abertos.append)
+    monkeypatch.setitem(painel.endereco, "base", "http://127.0.0.1:9999/")
+    assert "127.0.0.1:9999/painel/" in painel.abrir_painel()
+    assert abertos == ["http://127.0.0.1:9999/painel/"]
+    assert cerebro.atalho_direto("Jarvis, abre o painel") == ("abrir_painel", {})
+    assert cerebro.atalho_direto("mostra o dashboard") == ("abrir_painel", {})

@@ -608,6 +608,15 @@ Também ficou mais rápido para começar a falar: ele fala a primeira frase enqu
 | **"Liga a chegada automática"** | Precisa do rosto cadastrado ("aprende o meu rosto"). No horário de chegar em casa (padrão 17:00 às 23:30), quando a webcam reconhece **você** depois de pelo menos 2 horas fora, ele roda sozinho o "cheguei em casa" (animação, status do dia e protocolo de chegada), uma vez por dia. Visitas não disparam. Ajuste no `.env`: `JARVIS_CHEGADA_HORARIO=18:00-23:59` e `JARVIS_CHEGADA_MIN_FORA=120` (minutos) |
 | **"Modo inglês"**, "fala em inglês comigo", "English mode" | Ele passa a ouvir e responder em inglês e continua fazendo tudo (programas, música, clima, timers...). Não corrige você: é para acostumar o ouvido e a fala. **"Portuguese mode"** ou "volta pro português" desfaz. A voz é a multilíngue `en-US-AndrewMultilingualNeural` (troque com `JARVIS_VOZ_INGLES`) |
 
+### Painel web
+
+Diga **"abre o painel"** (ou abra `http://127.0.0.1:8765/painel/` no navegador) para ver, ao vivo: CPU, RAM e GPU
+com gráfico dos últimos 2 minutos, os timers com contagem regressiva (dá para criar e cancelar por lá), a conversa
+com as ferramentas que o Jarvis usou (com filtro e busca), um campo para digitar comandos e as estatísticas da
+sessão. É feito em React + TypeScript; o código fica em
+[github.com/Accelerator13/jarvis-painel](https://github.com/Accelerator13/jarvis-painel) e o build em
+`hud/web/painel`. Fora do PC, o mesmo endereço segue as regras do HUD (só com a chave do celular).
+
 ## Modo F.R.I.D.A.Y.
 
 **"Jarvis, troca para a Friday"** e ela assume: voz feminina, título F.R.I.D.A.Y. no HUD e no celular, e

@@ -141,3 +141,40 @@ def test_lista_de_microfones_so_no_pc(hud, monkeypatch):
     assert status == 200
     assert json.loads(corpo) == {"microfones": [{"numero": 1, "nome": "Microfone (HyperX)", "em_uso": True}]}
     assert pedir(hud, "/microfones", {**PROXY, "Cookie": f"jarvis={hud.token}"})[0] == 403
+
+
+def test_painel_react_servido_pelo_hud(hud):
+    status, corpo = pedir(hud, "/painel/")
+    assert status == 200 and b'id="raiz"' in corpo
+    assert pedir(hud, "/painel")[0] == 200            # o urllib segue o redirecionamento para /painel/
+    assert pedir(hud, "/painel/", PROXY)[0] == 403    # de fora, só com a chave, como o resto do HUD
+
+
+def test_timers_chegam_para_quem_abre_depois(hud):
+    hud.emitir("timers", lista=[{"id": 1, "nome": "café", "fim": 99.0, "total": 60}])
+
+    class PedidoFalso:
+        def __init__(self):
+            self.saida = []
+            self.wfile = self
+
+        def send_response(self, *_):
+            pass
+
+        def send_header(self, *_):
+            pass
+
+        def end_headers(self):
+            pass
+
+        def write(self, dados):
+            self.saida.append(dados)
+            if len(self.saida) >= 2:
+                raise BrokenPipeError
+
+        def flush(self):
+            pass
+
+    falso = PedidoFalso()
+    hud._transmitir(falso)
+    assert any(b'"timers"' in linha and "café".encode() in linha for linha in falso.saida)

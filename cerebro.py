@@ -213,6 +213,7 @@ ATALHOS = [
                 r"^(?:que|qual) (?:peca|componente) (?:e|eh) (?:essa|esse|essa aqui|esse aqui)$|"
                 r"^(?:explica|analisa) (?:essa|esse) (?:peca|componente)(?: aqui)?$"),
      "modo_oficina", {}),
+    (re.compile(r"^(?:abre|abrir|mostra|mostrar)\s+(?:o )?(?:painel|dashboard)(?: web| do jarvis)?$"), "abrir_painel", {}),
     (re.compile(r"^(?:liga|ligar|ativa|ativar)\s+(?:a )?chegada automatica$"), "chegada_automatica", {"ligar": True}),
     (re.compile(r"^(?:desliga|desligar|desativa|desativar)\s+(?:a )?chegada automatica$"),
      "chegada_automatica", {"ligar": False}),
