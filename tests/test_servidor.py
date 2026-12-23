@@ -178,3 +178,25 @@ def test_timers_chegam_para_quem_abre_depois(hud):
     falso = PedidoFalso()
     hud._transmitir(falso)
     assert any(b'"timers"' in linha and "café".encode() in linha for linha in falso.saida)
+
+
+def test_historico_e_protocolos_para_o_painel(hud, tmp_path, monkeypatch):
+    from datetime import date
+
+    from ferramentas import protocolos, semana
+
+    monkeypatch.setattr(semana, "ARQ_ESTATISTICAS", tmp_path / "estatisticas.json")
+    semana.registrar("comandos")
+    semana.registrar("hora", 1, "21")
+    semana.registrar("ferramenta", 1, "clima")
+    semana.registrar("ferramenta", 1, "clima")
+    arquivo = tmp_path / "protocolos.json"
+    arquivo.write_text(json.dumps({"_ajuda": "x", "noite": {"passos": []}}), encoding="utf-8")
+    monkeypatch.setattr(protocolos, "ARQUIVO", arquivo)
+
+    status, corpo = pedir(hud, "/historico.json")
+    dias = json.loads(corpo)["dias"]
+    assert status == 200 and len(dias) == 30 and dias[-1]["dia"] == date.today().isoformat()
+    assert dias[-1]["pedidos"] == 1 and dias[-1]["ferramentas"] == {"clima": 2} and dias[-1]["horas"] == {"21": 1}
+    assert json.loads(pedir(hud, "/protocolos.json")[1]) == {"protocolos": [{"chave": "noite", "nome": "noite"}]}
+    assert pedir(hud, "/historico.json", PROXY)[0] == 403  # de fora, só com a chave

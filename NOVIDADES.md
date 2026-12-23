@@ -3,6 +3,12 @@
 Cada push que coloca uma versão nova no topo deste arquivo publica o instalador sozinho
 (GitHub Actions). O Jarvis instalado percebe, fala estas novidades e pergunta se pode atualizar.
 
+## 1.10.0
+
+- Painel: estatísticas dos últimos 7 e 30 dias (o Jarvis passa a guardar quais ferramentas usou e em que horário)
+- Painel: botões de ação rápida para chegada em casa, resumo do dia, música, volume e protocolos
+- Painel em português e inglês (botão PT/EN)
+
 ## 1.9.2
 
 - "Abre o painel" agora abre o painel do Jarvis (antes ia para o Painel de Controle do Windows)

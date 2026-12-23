@@ -612,8 +612,9 @@ Também ficou mais rápido para começar a falar: ele fala a primeira frase enqu
 
 Diga **"abre o painel"** (ou abra `http://127.0.0.1:8765/painel/` no navegador) para ver, ao vivo: CPU, RAM e GPU
 com gráfico dos últimos 2 minutos, os timers com contagem regressiva (dá para criar e cancelar por lá), a conversa
-com as ferramentas que o Jarvis usou (com filtro e busca), um campo para digitar comandos e as estatísticas da
-sessão. É feito em React + TypeScript; o código fica em
+com as ferramentas que o Jarvis usou (com filtro e busca), um campo para digitar comandos, botões de ação rápida
+(chegada em casa, resumo do dia, música, volume, protocolos e "sim/não" para confirmar) e as estatísticas da
+sessão, dos últimos 7 ou dos últimos 30 dias. Tem botão PT/EN para trocar o idioma. É feito em React + TypeScript; o código fica em
 [github.com/Accelerator13/jarvis-painel](https://github.com/Accelerator13/jarvis-painel) e o build em
 `hud/web/painel`. Fora do PC, o mesmo endereço segue as regras do HUD (só com a chave do celular).
 

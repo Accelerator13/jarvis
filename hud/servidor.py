@@ -269,6 +269,21 @@ class Hud:
 
                 if caminho.startswith("/eventos"):
                     return hud._transmitir(self)
+                if caminho == "/historico.json":  # painel web: últimos 30 dias
+                    try:
+                        from ferramentas import semana
+
+                        return self._json({"dias": semana.historico(30)})
+                    except Exception:
+                        return self._json({"dias": []})
+                if caminho == "/protocolos.json":  # painel web: botões dos protocolos
+                    try:
+                        from ferramentas import protocolos
+
+                        lista = [{"chave": k, "nome": v.get("nome") or k} for k, v in protocolos.carregar().items()]
+                    except Exception:
+                        lista = []
+                    return self._json({"protocolos": lista})
                 if caminho == "/push/chave":
                     try:
                         from . import push

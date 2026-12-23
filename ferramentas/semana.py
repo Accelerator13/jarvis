@@ -44,19 +44,39 @@ def _ler(arquivo):
 
 
 def registrar(tipo, quantidade=1, nome=None, dia=None):
-    """Soma numa estatística do dia: tipo 'jogo' (com nome), 'foco' (minutos) ou 'comandos'."""
+    """Soma numa estatística do dia. Com nome, conta por nome: 'jogo' (minutos por jogo),
+    'ferramenta' (usos por ferramenta), 'hora' (pedidos por hora do dia). Sem nome: 'foco', 'comandos'."""
     dia = (dia or date.today()).isoformat()
     with _trava:
         dados = _ler(ARQ_ESTATISTICAS)
         hoje = dados.setdefault(dia, {})
-        if tipo == "jogo":
-            jogos = hoje.setdefault("jogo", {})
-            jogos[nome] = jogos.get(nome, 0) + quantidade
+        if nome is not None:
+            contagem = hoje.setdefault(tipo, {})
+            contagem[str(nome)] = contagem.get(str(nome), 0) + quantidade
         else:
             hoje[tipo] = hoje.get(tipo, 0) + quantidade
         limite = (date.today() - timedelta(days=60)).isoformat()  # guarda só os últimos 60 dias
         dados = {k: v for k, v in dados.items() if k >= limite}
         ARQ_ESTATISTICAS.write_text(json.dumps(dados, ensure_ascii=False), encoding="utf-8")
+
+
+def historico(dias=30, hoje=None):
+    """Os últimos N dias (do mais antigo ao de hoje), para o painel web: pedidos, ferramentas, horas, foco."""
+    hoje = hoje or date.today()
+    dados = _ler(ARQ_ESTATISTICAS)
+    saida = []
+    for i in range(dias - 1, -1, -1):
+        dia = (hoje - timedelta(days=i)).isoformat()
+        d = dados.get(dia, {})
+        saida.append({
+            "dia": dia,
+            "pedidos": int(d.get("comandos", 0)),
+            "foco": int(d.get("foco", 0)),
+            "ferramentas": {k: int(v) for k, v in (d.get("ferramenta") or {}).items()},
+            "horas": {k: int(v) for k, v in (d.get("hora") or {}).items()},
+            "jogos": {k: int(v) for k, v in (d.get("jogo") or {}).items()},
+        })
+    return saida
 
 
 def _jogos_configurados():

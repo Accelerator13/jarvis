@@ -531,6 +531,12 @@ class Cerebro:
 
     def _executar(self, nome, args):
         saida = ferramentas.executar(nome, args)
+        try:
+            from ferramentas import semana
+
+            semana.registrar("ferramenta", 1, nome)  # para o histórico do painel web
+        except Exception:
+            pass
         logging.info("%s %s -> %s", nome, json.dumps(args, ensure_ascii=False), saida)
         print(f"  ⚙ {nome}({args}) → {saida}")
         if self.ao_usar_ferramenta:
@@ -571,6 +577,7 @@ class Cerebro:
             from ferramentas import semana
 
             semana.registrar("comandos")
+            semana.registrar("hora", 1, time.strftime("%H"))
         except Exception:
             pass
 
