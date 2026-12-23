@@ -438,7 +438,7 @@ def pedido_de_energia(texto):
         return {"acao": "reiniciar" if m.group(1) == "reinici" else "desligar", "minutos": 30}
     if re.search(r"\b(em|daqui|depois|as|às)\b", t[m.end(2):]) and not m.group(3):
         return None  # tem um horário que não entendi: deixa a IA interpretar
-    minutos = 1
+    minutos = 0  # sem tempo dito = agora (espera só os segundos do JARVIS_DESLIGAR_SEGUNDOS)
     if m.group(3):
         n = int(m.group(3)) if m.group(3).isdigit() else NUMEROS.get(m.group(3))
         if n:

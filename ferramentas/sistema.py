@@ -129,28 +129,48 @@ def bloquear_pc():
 ACOES_ENERGIA = {"desligar": "/s", "reiniciar": "/r"}
 
 
-def _prever_energia(acao="desligar", minutos=1):
-    minutos = max(1, min(240, int(float(minutos))))
+def segundos_de_espera(minutos=0):
+    """0 = 'agora': espera só JARVIS_DESLIGAR_SEGUNDOS (padrão 10 s) pra dar tempo de cancelar."""
+    try:
+        minutos = float(minutos or 0)
+    except (TypeError, ValueError):
+        minutos = 0
+    if minutos <= 0:
+        try:
+            return max(0, min(600, int(os.getenv("JARVIS_DESLIGAR_SEGUNDOS", "10"))))
+        except ValueError:
+            return 10
+    return int(min(240, minutos) * 60)
+
+
+def _tempo_falado(segundos):
+    if segundos < 60:
+        return "agora" if segundos == 0 else f"em {segundos} segundos"
+    m = segundos // 60
+    return f"em {m} minuto{'s' if m > 1 else ''}"
+
+
+def _prever_energia(acao="desligar", minutos=0):
     verbo = "desligar" if acao != "reiniciar" else "reiniciar"
-    return True, (f"Vou {verbo} o PC em {minutos} minuto{'s' if minutos > 1 else ''}. "
+    return True, (f"Vou {verbo} o PC {_tempo_falado(segundos_de_espera(minutos))}. "
                   "Salve o que estiver aberto. Dá pra cancelar dizendo 'cancela o desligamento'.")
 
 
 @ferramenta(
-    "Desliga ou reinicia ESTE computador, o PC do usuário (padrão: em 1 minuto). Pede confirmação. "
+    "Desliga ou reinicia ESTE computador, o PC do usuário (padrão: agora, em poucos segundos). Pede confirmação. "
     "Use para 'desliga o computador', 'desliga o PC', 'reinicia o PC em 10 minutos'.",
     {
         "acao": {"type": "string", "enum": list(ACOES_ENERGIA), "description": "desligar ou reiniciar"},
-        "minutos": {"type": "number", "description": "Daqui a quantos minutos. Padrão: 1"},
+        "minutos": {"type": "number", "description": "Daqui a quantos minutos. 0 ou vazio = agora"},
     },
     perigosa=True,
     prever=_prever_energia,
 )
-def desligar_pc(acao="desligar", minutos=1):
-    minutos = max(1, min(240, int(float(minutos))))
-    subprocess.run(["shutdown", ACOES_ENERGIA.get(acao, "/s"), "/t", str(minutos * 60)],
+def desligar_pc(acao="desligar", minutos=0):
+    segundos = segundos_de_espera(minutos)
+    subprocess.run(["shutdown", ACOES_ENERGIA.get(acao, "/s"), "/t", str(segundos)],
                    creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-    return f"PC vai {'reiniciar' if acao == 'reiniciar' else 'desligar'} em {minutos} minuto(s)."
+    return f"PC vai {'reiniciar' if acao == 'reiniciar' else 'desligar'} {_tempo_falado(segundos)}."
 
 
 @ferramenta("Cancela um desligamento ou reinicialização agendados.")

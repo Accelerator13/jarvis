@@ -85,6 +85,7 @@ Whisper `large-v3-turbo` (uns 1,6 GB). Depois disso, abre rápido.
 | `JARVIS_VOZ` | Voz da resposta. Veja todas com `python jarvis_voz.py --vozes` |
 | `JARVIS_TOM` | Tom da voz. `-6Hz` = mais grave; `-12Hz` = bem grave |
 | `JARVIS_VELOCIDADE` | Ritmo da fala. `-4%` = calmo, estilo Jarvis |
+| `JARVIS_DESLIGAR_SEGUNDOS` | Quantos segundos ele espera depois do "sim" para desligar ou reiniciar quando você não diz um tempo (padrão `10`; `0` = na hora) |
 | `JARVIS_EFEITO` | Efeito de "voz de IA" (eco curto e tom metálico). `0` desliga, `1` = forte |
 | `JARVIS_WHISPER` | Modelo do Whisper. Mais leve: `small` |
 | `JARVIS_CONTEXTO` | Memória da IA por pedido, em tokens (padrão `8192`, uns 1,2 GB de VRAM). Menos = mais leve |
@@ -132,7 +133,7 @@ em modo aplicativo (`python jarvis_hud.py --navegador`).
 |---|---|---|
 | "organiza meus downloads" / "organiza a área de trabalho" | `organizar_pasta` | ✅ |
 | "desfaz a organização" | `desfazer_organizacao` | ✅ |
-| "desliga o PC em 10 minutos" / "reinicia o PC" | `desligar_pc` | ✅ |
+| "desliga o PC" (em 10 segundos) / "desliga o PC em 10 minutos" / "reinicia o PC" | `desligar_pc` | ✅ |
 | "cancela o desligamento" | `cancelar_desligamento` | |
 | "abre o projeto coach lol" | `abrir_projeto` (VS Code) | |
 | "quais projetos você conhece?" | `listar_projetos` | |

@@ -46,8 +46,8 @@ def test_abre_programa_sem_chamar_a_ia(ia, troca_ferramenta, monkeypatch):
 # ---------------------------------------------------------------- desligar o PC
 
 @pytest.mark.parametrize("frase, esperado", [
-    ("Desligar o computador.", {"acao": "desligar", "minutos": 1}),
-    ("desliga o PC", {"acao": "desligar", "minutos": 1}),
+    ("Desligar o computador.", {"acao": "desligar", "minutos": 0}),
+    ("desliga o PC", {"acao": "desligar", "minutos": 0}),
     ("reinicia o pc em 10 minutos", {"acao": "reiniciar", "minutos": 10}),
     ("desliga o computador em uma hora", {"acao": "desligar", "minutos": 60}),
     ("desliga o pc em meia hora", {"acao": "desligar", "minutos": 30}),
@@ -76,7 +76,7 @@ def test_desligar_so_acontece_depois_do_sim(ia, troca_ferramenta):
     assert chamadas == []  # ainda não desligou
 
     assert jarvis.perguntar("sim").startswith("Feito.")
-    assert chamadas == [("desligar_pc", {"acao": "desligar", "minutos": 1})]
+    assert chamadas == [("desligar_pc", {"acao": "desligar", "minutos": 0})]
 
 
 def test_nao_cancela_o_desligamento(ia, troca_ferramenta):
@@ -224,7 +224,7 @@ def test_repetir_o_pedido_confirma_o_desligamento(ia, troca_ferramenta):
     jarvis = cerebro.Cerebro()
     assert jarvis.perguntar("desliga o computador").endswith("Confirma?")
     assert jarvis.perguntar("Desliga!").startswith("Feito.")
-    assert desligar == [("desligar_pc", {"acao": "desligar", "minutos": 1})]
+    assert desligar == [("desligar_pc", {"acao": "desligar", "minutos": 0})]
 
 
 @pytest.mark.parametrize("frase, esperado", [
@@ -322,3 +322,17 @@ def test_abre_o_counter_strike_e_o_lol():
 
     assert programas.APELIDOS["low"] == "league of legends"
     assert programas.APELIDOS["counter strike"] == "counter strike 2"
+
+
+def test_desligar_agora_espera_so_alguns_segundos(monkeypatch):
+    from ferramentas import sistema
+
+    monkeypatch.delenv("JARVIS_DESLIGAR_SEGUNDOS", raising=False)
+    assert sistema.segundos_de_espera(0) == 10
+    assert sistema.segundos_de_espera(None) == 10
+    assert sistema.segundos_de_espera(10) == 600
+    monkeypatch.setenv("JARVIS_DESLIGAR_SEGUNDOS", "0")
+    assert sistema.segundos_de_espera(0) == 0
+    assert "agora" in sistema._prever_energia("desligar", 0)[1]
+    monkeypatch.setenv("JARVIS_DESLIGAR_SEGUNDOS", "5")
+    assert "em 5 segundos" in sistema._prever_energia("reiniciar", 0)[1]

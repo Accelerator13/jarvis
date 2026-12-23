@@ -3,6 +3,10 @@
 Cada push que coloca uma versão nova no topo deste arquivo publica o instalador sozinho
 (GitHub Actions). O Jarvis instalado percebe, fala estas novidades e pergunta se pode atualizar.
 
+## 1.10.2
+
+- "Desliga o PC" e "reinicia o PC" sem dizer um tempo agora acontecem em 10 segundos depois do "sim", e não mais em 1 minuto (ajuste com JARVIS_DESLIGAR_SEGUNDOS no .env)
+
 ## 1.10.1
 
 - Coach LoL: o Jarvis acha sozinho o clone do GitHub (inclusive dentro de uma subpasta da Área de Trabalho)
