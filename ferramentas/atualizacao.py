@@ -19,6 +19,8 @@ nela você usa o git. No .env: JARVIS_ATUALIZAR=0 desliga a checagem e
 JARVIS_ATUALIZAR_MIN=30 muda de quanto em quanto tempo ele olha (em minutos).
 """
 
+import base64
+import logging
 import json
 import os
 import re
@@ -227,19 +229,68 @@ def _prever(**_):
                   f"instalar mantendo suas configurações e abrir de novo. Você está na {local}.")
 
 
-def _executar_instalador(caminho):
-    """Espera este Jarvis fechar, roda o instalador em silêncio (ele reabre o Jarvis no fim)."""
-    script = (
-        f"$p = {os.getpid()}; "
+log = logging.getLogger("jarvis")
+ARQ_LOG_INSTALADOR = Path(tempfile.gettempdir()) / "Jarvis-Setup.log"
+CREATE_NO_WINDOW = 0x08000000
+DETACHED_PROCESS = 0x00000008
+CREATE_BREAKAWAY_FROM_JOB = 0x01000000
+
+
+def _ps(texto):
+    """Texto dentro de aspas simples do PowerShell."""
+    return str(texto).replace("'", "''")
+
+
+def script_do_instalador(caminho, pid, log=None):
+    """Espera o Jarvis (pid) fechar e roda o instalador em silêncio. O instalador reabre o Jarvis no fim."""
+    log = log or ARQ_LOG_INSTALADOR
+    return (
+        f"$p = {int(pid)}; "
         "while (Get-Process -Id $p -ErrorAction SilentlyContinue) { Start-Sleep -Milliseconds 500 }; "
-        f"Start-Process -FilePath '{caminho}' -ArgumentList '/SILENT','/SUPPRESSMSGBOXES','/NORESTART' -Wait"
+        f"Start-Process -FilePath '{_ps(caminho)}' "
+        f"-ArgumentList '/SILENT','/SUPPRESSMSGBOXES','/NORESTART','/LOG=\"{_ps(log)}\"' -Wait"
     )
-    subprocess.Popen(
-        ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-WindowStyle", "Hidden",
-         "-Command", script],
-        creationflags=getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(subprocess, "CREATE_NO_WINDOW", 0),
-        close_fds=True,
-    )
+
+
+def comando_fora_da_tarefa(script):
+    """O Jarvis com "permissão total" roda dentro de uma tarefa agendada, e o Windows mata tudo o que a tarefa
+    abriu quando ela termina (inclusive quem ia rodar o instalador). Criar o processo pelo WMI
+    (Win32_Process.Create) deixa ele fora dessa tarefa, e ele sobrevive ao Jarvis fechar."""
+    codificado = base64.b64encode(script.encode("utf-16-le")).decode()
+    linha = ("powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden "
+             f"-EncodedCommand {codificado}")
+    return ("$r = Invoke-CimMethod -ClassName Win32_Process -MethodName Create "
+            f"-Arguments @{{CommandLine='{linha}'}}; Write-Output $r.ReturnValue")
+
+
+def _executar_instalador(caminho):
+    """Agenda a instalação para depois que este Jarvis fechar. True se deu certo."""
+    script = script_do_instalador(caminho, os.getpid())
+    try:
+        saida = subprocess.run(
+            ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-WindowStyle", "Hidden",
+             "-Command", comando_fora_da_tarefa(script)],
+            capture_output=True, text=True, timeout=40, creationflags=CREATE_NO_WINDOW,
+        )
+        if saida.stdout.strip().splitlines()[-1:] == ["0"]:
+            log.info("ATUALIZACAO: instalador agendado pelo WMI (%s)", caminho)
+            return True
+        log.warning("ATUALIZACAO: WMI recusou (%s %s)", saida.stdout.strip(), saida.stderr.strip()[:200])
+    except Exception as erro:
+        log.warning("ATUALIZACAO: WMI falhou: %s", erro)
+    # Plano B: tenta sair da tarefa direto pelo Windows (funciona quando a tarefa permite)
+    for flags in (CREATE_BREAKAWAY_FROM_JOB | DETACHED_PROCESS | CREATE_NO_WINDOW, DETACHED_PROCESS | CREATE_NO_WINDOW):
+        try:
+            subprocess.Popen(
+                ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-WindowStyle", "Hidden",
+                 "-Command", script],
+                creationflags=flags, close_fds=True,
+            )
+            log.info("ATUALIZACAO: instalador agendado pelo plano B (flags %s)", hex(flags))
+            return True
+        except OSError:
+            continue
+    return False
 
 
 @ferramenta(
@@ -260,7 +311,9 @@ def atualizar_jarvis():
         with open(destino, "wb") as arquivo:
             for pedaco in r.iter_content(1 << 20):
                 arquivo.write(pedaco)
-    _executar_instalador(destino)
+    if not _executar_instalador(destino):
+        return (f"Baixei a versão {nova['versao']}, mas o Windows não deixou eu rodar o instalador. "
+                f"Abra este arquivo para instalar: {destino}")
     # fecha logo depois de responder, para o instalador poder trocar os arquivos
     threading.Timer(6, lambda: os._exit(0)).start()
     return f"Baixei a versão {nova['versao']}. Vou fechar para instalar e já volto."

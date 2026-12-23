@@ -35,7 +35,7 @@ Você diz *"Jarvis, que horas são?"* e ele entende, decide o que fazer, executa
 - 🌐 **Pesquisa na internet**: busca, lê as páginas e responde com informação atual.
 - 🖥 **HUD estilo Homem de Ferro**: reator animado em Canvas que reage à voz, telemetria ao vivo de CPU, GPU e RAM, e registro da conversa.
 - 🔒 **Segurança de verdade**: ações que mexem em arquivos ou no PC pedem confirmação, e a IA não consegue confirmar sozinha. Nenhuma ferramenta apaga arquivos.
-- ✅ **Testado**: 473 testes automatizados rodam no GitHub Actions a cada push, e o instalador `.exe` é gerado e publicado pelo próprio GitHub Actions.
+- ✅ **Testado**: 478 testes automatizados rodam no GitHub Actions a cada push, e o instalador `.exe` é gerado e publicado pelo próprio GitHub Actions.
 
 ## O que ele faz
 

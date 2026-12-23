@@ -3,6 +3,11 @@
 Cada push que coloca uma versão nova no topo deste arquivo publica o instalador sozinho
 (GitHub Actions). O Jarvis instalado percebe, fala estas novidades e pergunta se pode atualizar.
 
+## 1.9.1
+
+- Atualização automática corrigida: com a permissão total ligada, o instalador era fechado junto com o Jarvis e nada era instalado
+- O instalador agora grava um registro em Jarvis-Setup.log (na pasta temporária) para facilitar achar problemas
+
 ## 1.9.0
 
 - Painel web em React: diga "abre o painel" para ver telemetria, timers, conversa e estatísticas ao vivo no navegador

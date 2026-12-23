@@ -205,3 +205,70 @@ def test_vigia_avisa_quem_se_registrou(instalado, monkeypatch):
     monkeypatch.setattr(atualizacao.time, "sleep", dormir)
     atualizacao.iniciar_vigia()
     assert avisos and avisos[0]["versao"] == "1.1.0"
+
+
+def test_script_do_instalador_espera_o_jarvis_e_grava_log():
+    script = atualizacao.script_do_instalador(r"C:\Temp\Jarvis-Setup-1.9.1.exe", 4321, r"C:\Temp\Jarvis-Setup.log")
+    assert script.startswith("$p = 4321;") and "Get-Process -Id $p" in script
+    assert r"-FilePath 'C:\Temp\Jarvis-Setup-1.9.1.exe'" in script
+    assert "'/SILENT','/SUPPRESSMSGBOXES','/NORESTART'" in script and r'/LOG="C:\Temp\Jarvis-Setup.log"' in script
+    assert "-FilePath 'C:\\Users\\D''Ávila\\x.exe'" in atualizacao.script_do_instalador("C:\\Users\\D'Ávila\\x.exe", 1)
+
+
+def test_instalador_roda_fora_da_tarefa_agendada_pelo_wmi():
+    import base64
+
+    comando = atualizacao.comando_fora_da_tarefa("Write-Output 'oi'")
+    assert "Invoke-CimMethod -ClassName Win32_Process -MethodName Create" in comando
+    codificado = comando.split("-EncodedCommand ")[1].split("'")[0]
+    assert base64.b64decode(codificado).decode("utf-16-le") == "Write-Output 'oi'"
+
+
+def test_executar_instalador_usa_o_wmi(monkeypatch):
+    import types
+
+    chamadas = []
+    monkeypatch.setattr(atualizacao.subprocess, "run",
+                        lambda args, **k: chamadas.append(args) or types.SimpleNamespace(stdout="0\n", stderr=""))
+    monkeypatch.setattr(atualizacao.subprocess, "Popen", lambda *a, **k: pytest.fail("não devia cair no plano B"))
+    assert atualizacao._executar_instalador(r"C:\Temp\setup.exe") is True
+    assert "Win32_Process" in chamadas[0][-1]
+
+
+def test_executar_instalador_cai_no_plano_b(monkeypatch):
+    import types
+
+    monkeypatch.setattr(atualizacao.subprocess, "run",
+                        lambda args, **k: types.SimpleNamespace(stdout="2\n", stderr="acesso negado"))
+    abertos = []
+    monkeypatch.setattr(atualizacao.subprocess, "Popen", lambda args, **k: abertos.append(k["creationflags"]))
+    assert atualizacao._executar_instalador(r"C:\Temp\setup.exe") is True
+    assert abertos[0] & atualizacao.CREATE_BREAKAWAY_FROM_JOB
+
+
+def test_atualizar_avisa_se_nao_conseguir_rodar_o_instalador(monkeypatch, tmp_path):
+    class Resposta:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            pass
+
+        def raise_for_status(self):
+            pass
+
+        def iter_content(self, _):
+            return [b"exe"]
+
+    import os as os_real
+    import types
+
+    monkeypatch.setattr(atualizacao, "os", types.SimpleNamespace(name="nt", getpid=os_real.getpid,
+                                                                  getenv=os_real.getenv, _exit=os_real._exit))
+    monkeypatch.setattr(atualizacao.tempfile, "gettempdir", lambda: str(tmp_path))
+    monkeypatch.setattr(atualizacao, "ultima_publicada", lambda: {"versao": "1.9.1", "url": "x", "tamanho_mb": 4})
+    monkeypatch.setattr(atualizacao.requests, "get", lambda *a, **k: Resposta())
+    monkeypatch.setattr(atualizacao, "_executar_instalador", lambda caminho: False)
+    monkeypatch.setattr(atualizacao.threading, "Timer", lambda *a, **k: pytest.fail("não pode fechar o Jarvis"))
+    texto = atualizacao.atualizar_jarvis()
+    assert "não deixou" in texto and "Jarvis-Setup-1.9.1.exe" in texto
