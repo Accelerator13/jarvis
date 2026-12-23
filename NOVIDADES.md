@@ -3,6 +3,10 @@
 Cada push que coloca uma versão nova no topo deste arquivo publica o instalador sozinho
 (GitHub Actions). O Jarvis instalado percebe, fala estas novidades e pergunta se pode atualizar.
 
+## 1.9.2
+
+- "Abre o painel" agora abre o painel do Jarvis (antes ia para o Painel de Controle do Windows)
+
 ## 1.9.1
 
 - Atualização automática corrigida: com a permissão total ligada, o instalador era fechado junto com o Jarvis e nada era instalado

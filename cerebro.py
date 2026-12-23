@@ -113,6 +113,8 @@ def alvo_de_abrir(texto):
     alvo = " ".join(resto)
     if any(alvo.startswith(n) for n in NAO_E_PROGRAMA):
         return None
+    if atalho_direto(texto) is not None:  # "abre o painel", "abre o holograma"...: é do Jarvis, não um programa
+        return None
     return alvo
 
 

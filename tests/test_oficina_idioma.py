@@ -214,3 +214,14 @@ def test_abrir_painel(monkeypatch):
     assert abertos == ["http://127.0.0.1:9999/painel/"]
     assert cerebro.atalho_direto("Jarvis, abre o painel") == ("abrir_painel", {})
     assert cerebro.atalho_direto("mostra o dashboard") == ("abrir_painel", {})
+
+
+@pytest.mark.parametrize("frase", ["Abre o painel.", "Jarvis, abre o painel", "mostra o dashboard"])
+def test_abre_o_painel_nao_vira_programa(frase):
+    assert cerebro.alvo_de_abrir(frase) is None
+    assert cerebro.atalho_direto(frase) == ("abrir_painel", {})
+
+
+def test_painel_de_controle_continua_abrindo_o_do_windows():
+    assert cerebro.alvo_de_abrir("abre o painel de controle") == "painel de controle"
+    assert cerebro.alvo_de_abrir("abre o spotify") == "spotify"

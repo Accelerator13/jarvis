@@ -37,7 +37,7 @@ You say *"Jarvis, que horas são?"* ("what time is it?") and it understands, dec
 - 🌐 **Searches the web**: finds and reads pages, then answers with current information.
 - 🖥 **Iron Man-style HUD**: an animated Canvas reactor that reacts to the voice, live CPU, GPU and RAM telemetry, and a conversation log.
 - 🔒 **Real safety**: actions that touch files or the PC ask for confirmation, and the AI cannot confirm on its own. No tool deletes files.
-- ✅ **Tested**: 478 automated tests run on GitHub Actions on every push, and the `.exe` installer is built and published by GitHub Actions too.
+- ✅ **Tested**: 482 automated tests run on GitHub Actions on every push, and the `.exe` installer is built and published by GitHub Actions too.
 
 ## What it does
 
