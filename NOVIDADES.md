@@ -3,6 +3,10 @@
 Cada push que coloca uma versão nova no topo deste arquivo publica o instalador sozinho
 (GitHub Actions). O Jarvis instalado percebe, fala estas novidades e pergunta se pode atualizar.
 
+## 1.10.1
+
+- Coach LoL: o Jarvis acha sozinho o clone do GitHub (inclusive dentro de uma subpasta da Área de Trabalho)
+
 ## 1.10.0
 
 - Painel: estatísticas dos últimos 7 e 30 dias (o Jarvis passa a guardar quais ferramentas usou e em que horário)

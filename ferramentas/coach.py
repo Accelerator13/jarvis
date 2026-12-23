@@ -5,7 +5,8 @@ O Jarvis abre o coach escondido, no modo terminal, e o coach manda cada aviso
 (objetivos, ganks, abates, scout dos inimigos) pro Jarvis falar com a voz dele
 e mostrar no HUD. Assim fica um assistente só, com uma voz só.
 
-A pasta do coach é achada sozinha na Área de Trabalho; pra usar outra, coloque
+A pasta do coach é achada sozinha: um clone do GitHub na Área de Trabalho (até numa subpasta, como
+Desktop\\projetos\\coach-lol) ou em Documentos\\GitHub; pra usar outra, coloque
 JARVIS_COACH_PASTA=C:\\caminho\\do\\coach-lol no .env. A chave da Riot (pro scout)
 vem da configuração do app do coach (%APPDATA%\\coach-lol\\config.json).
 """
@@ -30,11 +31,23 @@ _falas = deque(maxlen=30)
 _estado = {"partida": False, "campeao": None}
 
 
-def pasta_coach():
-    candidatos = [os.getenv("JARVIS_COACH_PASTA", "")]
-    area = Path.home() / "Desktop"
-    candidatos += [str(area / "coach-lol" / "coach-lol"), str(area / "coach-lol")]
-    for c in candidatos:
+def candidatos_coach(casa=None):
+    """Onde procurar o Coach: o .env, depois um clone do GitHub (tem .git), depois a pasta antiga."""
+    casa = Path(casa) if casa else Path.home()
+    area = casa / "Desktop"
+    lista = [os.getenv("JARVIS_COACH_PASTA", "")]
+    clones = [area / "coach-lol", casa / "Documents" / "GitHub" / "coach-lol"]
+    try:
+        clones += sorted(p / "coach-lol" for p in area.iterdir() if p.is_dir())  # Desktop\qualquer\coach-lol
+    except OSError:
+        pass
+    lista += [str(c) for c in clones if (c / ".git").is_dir()]
+    lista += [str(area / "coach-lol" / "coach-lol"), str(area / "coach-lol")]
+    return lista
+
+
+def pasta_coach(casa=None):
+    for c in candidatos_coach(casa):
         if c and (Path(c) / "src" / "index.js").is_file():
             return Path(c)
     return None

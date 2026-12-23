@@ -225,3 +225,20 @@ def test_abre_o_painel_nao_vira_programa(frase):
 def test_painel_de_controle_continua_abrindo_o_do_windows():
     assert cerebro.alvo_de_abrir("abre o painel de controle") == "painel de controle"
     assert cerebro.alvo_de_abrir("abre o spotify") == "spotify"
+
+
+def test_coach_acha_o_clone_do_github(tmp_path, monkeypatch):
+    from ferramentas import coach
+
+    monkeypatch.delenv("JARVIS_COACH_PASTA", raising=False)
+    antiga = tmp_path / "Desktop" / "coach-lol" / "coach-lol" / "src"
+    antiga.mkdir(parents=True)
+    (antiga / "index.js").write_text("//")
+    assert coach.pasta_coach(tmp_path) == antiga.parent
+    clone = tmp_path / "Desktop" / "accelerator_v3.12" / "coach-lol"
+    (clone / "src").mkdir(parents=True)
+    (clone / ".git").mkdir()
+    (clone / "src" / "index.js").write_text("//")
+    assert coach.pasta_coach(tmp_path) == clone  # o clone ganha da pasta antiga
+    monkeypatch.setenv("JARVIS_COACH_PASTA", str(antiga.parent))
+    assert coach.pasta_coach(tmp_path) == antiga.parent  # o .env ganha de tudo
