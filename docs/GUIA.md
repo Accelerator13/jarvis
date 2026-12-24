@@ -288,6 +288,37 @@ Funciona de qualquer lugar. Precisa do Jarvis no **modo voz** (no modo texto o a
 casa (endereço sem HTTPS) o navegador não libera o microfone, então o botão continua ativando o
 microfone do PC.
 
+## IA na nuvem para jogar leve (grátis)
+
+O qwen3:8b ocupa a placa de vídeo. Com uma chave grátis do **Gemini** e/ou da **Groq**, o Jarvis pensa
+na nuvem **enquanto um jogo está aberto** e tira o modelo local da placa de vídeo. Quando o jogo fecha,
+ele volta a pensar no PC. Se a nuvem falhar ou o limite grátis acabar, ele tenta o outro serviço e,
+por último, a IA local: nunca fica sem responder. Os atalhos ("abre o painel", "desliga o PC") nem passam pela IA.
+
+1. **Gemini:** entre em [aistudio.google.com](https://aistudio.google.com), clique em **Get API key** e crie uma chave.
+2. **Groq (reserva):** entre em [console.groq.com](https://console.groq.com), vá em **API Keys** e crie uma chave.
+3. No `.env` do Jarvis:
+   ```
+   JARVIS_GEMINI_CHAVE=sua-chave-do-gemini
+   JARVIS_GROQ_CHAVE=sua-chave-da-groq
+   ```
+4. Rode **Testar Nuvem.bat**: ele faz um pedido de teste em cada serviço e mostra se deu certo.
+5. Reinicie o Jarvis.
+
+| Diga | O que faz |
+|---|---|
+| "modo nuvem" | Pensa sempre na nuvem (até fechar o Jarvis) |
+| "modo local" | Nunca usa a nuvem |
+| "modo automático" | Nuvem só enquanto um jogo está aberto (o padrão) |
+| "qual IA você está usando?" | Diz o modo e onde está pensando agora |
+
+Ajustes no `.env`: `JARVIS_IA=auto|nuvem|local` (o modo ao abrir), `JARVIS_NUVEM_ORDEM=gemini,groq`,
+`JARVIS_GEMINI_MODELO=gemini-3.5-flash-lite`, `JARVIS_GROQ_MODELO=openai/gpt-oss-20b`.
+
+**Privacidade:** na nuvem, o que você pede (e o que as ferramentas respondem, como agenda e e-mails) vai
+para o Google ou a Groq. No plano grátis do Gemini, o Google pode usar esses dados para melhorar os
+produtos dele. Por isso o padrão é usar a nuvem só jogando. Os jogos reconhecidos são os mesmos do resumo da semana.
+
 ## Integração com o Coach LoL
 
 Se a pasta do Coach LoL estiver na Área de Trabalho (`coach-lol`), o Jarvis HUD abre o coach

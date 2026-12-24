@@ -3,6 +3,13 @@
 Cada push que coloca uma versão nova no topo deste arquivo publica o instalador sozinho
 (GitHub Actions). O Jarvis instalado percebe, fala estas novidades e pergunta se pode atualizar.
 
+## 1.11.0
+
+- IA na nuvem grátis (Gemini, com a Groq de reserva): com um jogo aberto, o Jarvis pensa na nuvem e libera a placa de vídeo; sem jogo, volta para o PC
+- Se a nuvem falhar ou o limite grátis acabar, ele usa a IA local sozinho
+- Comandos "modo nuvem", "modo local", "modo automático" e "qual IA você está usando?"
+- Testar Nuvem.bat confere as chaves
+
 ## 1.10.2
 
 - "Desliga o PC" e "reinicia o PC" sem dizer um tempo agora acontecem em 10 segundos depois do "sim", e não mais em 1 minuto (ajuste com JARVIS_DESLIGAR_SEGUNDOS no .env)

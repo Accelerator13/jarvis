@@ -420,6 +420,10 @@ def main(hud=None):
     except Exception as erro:
         logging.warning("INICIO: não consegui aquecer a IA (%s)", erro)
 
+    from ferramentas import nuvem
+
+    nuvem.iniciar_vigia(aviso=hud.aviso)  # jogo aberto: pensa na nuvem e libera a placa de vídeo
+
     from ferramentas import briefing
 
     if BOM_DIA and briefing.deve_dar_bom_dia():  # primeira vez no dia, de manhã

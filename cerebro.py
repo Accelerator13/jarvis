@@ -216,6 +216,14 @@ ATALHOS = [
                 r"^(?:explica|analisa) (?:essa|esse) (?:peca|componente)(?: aqui)?$"),
      "modo_oficina", {}),
     (re.compile(r"^(?:abre|abrir|mostra|mostrar)\s+(?:o )?(?:painel|dashboard)(?: web| do jarvis)?$"), "abrir_painel", {}),
+    (re.compile(r"^(?:liga|ligar|ativa|ativar|usa|usar|entra|entrar)?\s*(?:o |a )?(?:modo nuvem|ia (?:da|na) nuvem)$|"
+                r"^(?:pensa|pense) na nuvem$"), "modo_da_ia", {"modo": "nuvem"}),
+    (re.compile(r"^(?:liga|ligar|ativa|ativar|usa|usar|volta|voltar|entra|entrar)?\s*(?:pro |para o |o |a )?"
+                r"(?:modo local|ia local)$|^(?:pensa|pense) (?:no pc|local)$"), "modo_da_ia", {"modo": "local"}),
+    (re.compile(r"^(?:liga|ligar|ativa|ativar|volta|voltar)?\s*(?:pro |para o |o )?modo (?:automatico|auto)(?: da ia)?$"),
+     "modo_da_ia", {"modo": "auto"}),
+    (re.compile(r"^(?:onde|aonde) (?:voce|vc) (?:esta|ta) pensando$|^(?:qual|que) ia (?:voce|vc) (?:esta|ta) usando$"),
+     "modo_da_ia", {}),
     (re.compile(r"^(?:liga|ligar|ativa|ativar)\s+(?:a )?chegada automatica$"), "chegada_automatica", {"ligar": True}),
     (re.compile(r"^(?:desliga|desligar|desativa|desativar)\s+(?:a )?chegada automatica$"),
      "chegada_automatica", {"ligar": False}),
@@ -510,9 +518,34 @@ class Cerebro:
             mensagens.append(m)
         return mensagens
 
+    def _chat(self, mensagens, tools):
+        """Pensa na nuvem quando ela está em uso (jogando, ou modo nuvem); se ela falhar, no PC."""
+        from ferramentas import nuvem
+
+        if nuvem.usar_nuvem():
+            try:
+                resposta = nuvem.chat(mensagens, tools)
+                self.onde = resposta.provedor
+                return resposta
+            except nuvem.SemNuvem as erro:
+                logging.info("NUVEM indisponível (%s): usando a IA local", erro)
+        self.onde = "local"
+        return ollama.chat(
+            model=MODELO,
+            messages=mensagens,
+            tools=tools,
+            think=False,  # resposta mais rápida, sem o "pensamento" do Qwen3
+            options={"temperature": 0.3, "num_ctx": CONTEXTO},
+            keep_alive=MANTER_IA,
+        )
+
     def aquecer(self):
         """Carrega o modelo na placa de vídeo antes do primeiro pedido (com o mesmo tamanho de
         contexto dos pedidos, senão o Ollama recarrega tudo na primeira pergunta)."""
+        from ferramentas import nuvem
+
+        if nuvem.usar_nuvem():
+            return  # vai pensar na nuvem: não ocupa a placa de vídeo à toa
         ollama.chat(model=MODELO, messages=[{"role": "system", "content": self.sistema},
                                             {"role": "user", "content": "oi"}],
                     think=False, options={"num_predict": 1, "num_ctx": CONTEXTO}, keep_alive=MANTER_IA)
@@ -680,14 +713,8 @@ class Cerebro:
         inicio_ia = time.monotonic()
 
         for _ in range(8):  # limite de rodadas de ferramentas por pedido
-            resposta = ollama.chat(
-                model=MODELO,
-                messages=self._mensagens(inicio, so_o_pedido_atual=todas),
-                tools=ferramentas.schemas(None if todas else nomes, curtas=todas),
-                think=False,  # resposta mais rápida, sem o "pensamento" do Qwen3
-                options={"temperature": 0.3, "num_ctx": CONTEXTO},
-                keep_alive=MANTER_IA,
-            )
+            resposta = self._chat(self._mensagens(inicio, so_o_pedido_atual=todas),
+                                  ferramentas.schemas(None if todas else nomes, curtas=todas))
             mensagem = resposta.message
             if mensagem.content:
                 mensagem.content = sem_pensamento(mensagem.content)
@@ -713,8 +740,8 @@ class Cerebro:
                             "nada aconteceu. Chame agora a ferramenta certa ou diga em uma frase que não conseguiu.)")})
                         continue
                     self.historico.append(mensagem)
-                    logging.info("RESPOSTA em %.1fs (%d ferramentas): %s", time.monotonic() - inicio_ia,
-                                 len(nomes), (mensagem.content or "")[:160])
+                    logging.info("RESPOSTA em %.1fs (%d ferramentas, %s): %s", time.monotonic() - inicio_ia,
+                                 len(nomes), getattr(self, "onde", "local"), (mensagem.content or "")[:160])
                     return (mensagem.content or "").strip()
                 # escreveu a chamada como texto: guarda como chamada de verdade e executa
                 logging.info("CHAMADA EM TEXTO corrigida: %s", (mensagem.content or "")[:200])
