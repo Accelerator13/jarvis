@@ -223,6 +223,19 @@ ATALHOS = [
     (re.compile(r"^(?:status|situacao) dos (?:meus )?projetos$|^como (?:estao|tao) (?:os )?meus projetos$|"
                 r"^(?:o )?ci passou$"), "status_dos_projetos", {}),
     (re.compile(r"^(?:para|pare|parar) de puxar assunto$|^(?:fica|fique) quieto$"), "jarvis_proativo", {"ligar": False}),
+    (re.compile(r"^(?:fica|fique) de olho n(?:os|o) erros?$|^me avisa se der erro(?: no codigo)?$"), "olho_nos_erros", {"ligar": True}),
+    (re.compile(r"^(?:para|pare|parar) de olhar (?:os erros|a tela)$"), "olho_nos_erros", {"ligar": False}),
+    (re.compile(r"^(?:aceita|aceitar|aceite) (?:a )?(?:partida|fila|queue)$"), "aceitar_partida", {}),
+    (re.compile(r"^(?:aceita|aceitar) (?:as )?partidas sozinho$|^(?:liga|ativa) (?:o )?auto[- ]?aceitar$"),
+     "aceitar_sozinho", {"ligar": True}),
+    (re.compile(r"^(?:para|pare|parar) de aceitar (?:as partidas )?sozinho$|^(?:desliga|desativa) (?:o )?auto[- ]?aceitar$"),
+     "aceitar_sozinho", {"ligar": False}),
+    (re.compile(r"^(?:procura|procurar|busca|buscar|entra na) (?:uma )?(?:partida|fila)(?: no lol)?$"), "procurar_partida", {}),
+    (re.compile(r"^(?:bane|banir|bana|ban)(?! (?:o |a )?(?:uma |um ))(?: o| a)? ([a-z'. ]{2,20}?)(?: no lol)?$"), "banir_campeao",
+     lambda m: {"campeao": m.group(1)}),
+    (re.compile(r"^(?:escolhe|escolher|trava|travar|pick)(?! (?:o |a )?(?:uma |um |musica|filme|playlist|algo|"
+                r"outr|o que|qual|pc|computador|tela|celular|porta|janela))(?: o| a)? ([a-z'. ]{2,20}?)(?: no lol| pra mim)?$"), "escolher_campeao",
+     lambda m: {"campeao": m.group(1)}),
     (re.compile(r"^(?:pode|volta a) puxar assunto$|^volta a me avisar das coisas$"), "jarvis_proativo", {"ligar": True}),
     (re.compile(r"^(?:liga|ligar|ativa|ativar|usa|usar|entra|entrar)?\s*(?:o |a )?(?:modo nuvem|ia (?:da|na) nuvem)$|"
                 r"^(?:pensa|pense) na nuvem$"), "modo_da_ia", {"modo": "nuvem"}),
@@ -285,8 +298,9 @@ def atalho_direto(texto):
     palavras = [p for p in _normalizar(texto).split() if p not in ("jarvis", "friday", "por", "favor", "ai")]
     t = " ".join(palavras)
     for padrao, nome, argumentos in ATALHOS:
-        if padrao.search(t):
-            return nome, dict(argumentos)
+        achou = padrao.search(t)
+        if achou:  # argumentos pode ser uma função que lê o que o padrão capturou (ex.: o nome do campeão)
+            return nome, argumentos(achou) if callable(argumentos) else dict(argumentos)
     return None
 
 

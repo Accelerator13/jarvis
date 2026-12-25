@@ -7,3 +7,4 @@ psutil
 python-docx
 pywebpush
 numpy
+Pillow

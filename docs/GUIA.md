@@ -649,6 +649,19 @@ Também ficou mais rápido para começar a falar: ele fala a primeira frase enqu
 | **"Status dos projetos"** (ou "o CI passou?") | Cartões com cada repositório do GitHub: último commit, CI passando, falhando ou rodando, versão e estrelas. Configure `JARVIS_GITHUB_USUARIO` e `JARVIS_PROJETOS=jarvis,coach-lol,jarvis-painel` |
 | **Jarvis proativo** (já vem ligado) | Ele puxa assunto sozinho: depois de 3 horas de jogo (e a cada hora a mais), uma vez por noite se você estiver no PC depois das 2h, quando o CI de um projeto quebra (e quando volta a passar) e 10 minutos antes de um compromisso da agenda (esse também vai para o celular). Com o modo foco ligado, só a agenda fala. **"Para de puxar assunto"** desliga e **"pode puxar assunto"** liga. Ajustes: `JARVIS_PROATIVO=0`, `JARVIS_PROATIVO_JOGO_MIN=180`, `JARVIS_PROATIVO_MADRUGADA=02:00`, `JARVIS_PROATIVO_AGENDA_MIN=10` |
 
+### LoL por voz e olho nos erros
+
+| Diga | O que acontece |
+|---|---|
+| **"Aceita a partida"** | Aceita a fila na hora |
+| **"Aceita as partidas sozinho"** | Fica de olho e aceita toda partida que aparecer, e avisa falando ("para de aceitar sozinho" desliga) |
+| **"Procura partida"** | Entra na fila do lobby que já está aberto |
+| **"Escolhe a Ahri"** / **"trava o Garen"** | Escolhe e trava o campeão na sua vez. Fora da vez, deixa marcado |
+| **"Bane o Yasuo"** | Bane na sua vez |
+| **"Fica de olho nos erros"** | Enquanto você programa, olha a tela do VS Code ou do terminal e, se aparecer um erro, avisa e oferece explicar ("que erro é esse?"). Só chama o modelo de visão quando a tela tem vermelho de erro, nunca com jogo aberto, e no máximo a cada 3 minutos. "Para de olhar os erros" desliga |
+
+O LoL por voz usa a API local do cliente do jogo (a mesma do Coach LoL): a porta e a senha são lidas do próprio cliente, e nada sai do PC. Se o jogo não estiver em `C:\Riot Games`, coloque `LOL_PASTA=` no `.env`.
+
 ### Painel web
 
 Diga **"abre o painel"** (ou abra `http://127.0.0.1:8765/painel/` no navegador) para ver, ao vivo: CPU, RAM e GPU

@@ -32,12 +32,12 @@ You say *"Jarvis, que horas são?"* ("what time is it?") and it understands, dec
 
 - 🧠 **Free AI that runs 100% locally**: Qwen3 8B through Ollama, running on an RTX 3060. No API key, no subscription, works offline. While gaming it can think in the free cloud (Gemini/Groq) to free up the GPU.
 - 🎙 **Voice conversation**: just say "Jarvis, ..." (or "Hey Jarvis"), with speech recognition by Whisper on the GPU and a neural voice with an "AI voice" effect.
-- 🛠 **118 tools via tool calling**: the model picks which tool to call on its own and chains several in one request ("open Discord and set the volume to 40").
+- 🛠 **124 tools via tool calling**: the model picks which tool to call on its own and chains several in one request ("open Discord and set the volume to 40").
 - 👁 **Sees the screen**: "what's this error in VS Code?" takes a screenshot and analyzes it with a local vision model (Qwen3-VL). The screenshot never leaves the PC.
 - 🌐 **Searches the web**: finds and reads pages, then answers with current information.
 - 🖥 **Iron Man-style HUD**: an animated Canvas reactor that reacts to the voice, live CPU, GPU and RAM telemetry, and a conversation log.
 - 🔒 **Real safety**: actions that touch files or the PC ask for confirmation, and the AI cannot confirm on its own. No tool deletes files.
-- ✅ **Tested**: 529 automated tests run on GitHub Actions on every push, and the `.exe` installer is built and published by GitHub Actions too.
+- ✅ **Tested**: 553 automated tests run on GitHub Actions on every push, and the `.exe` installer is built and published by GitHub Actions too.
 
 ## What it does
 
@@ -98,6 +98,8 @@ You say *"Jarvis, que horas são?"* ("what time is it?") and it understands, dec
 | **Holographic globe** | "show the globe": Earth in points of light, spinning to your city, with weather and time for cities around the world |
 | **PC in 3D** | "show the PC in 3D": an exploded view of the PC with live usage and temperature on each part |
 | **Project status** | "project status": cards with the last commit, CI passing or failing and the version of each repository |
+| **LoL by voice** | "accept the match", "pick Ahri", "ban Yasuo" and "auto-accept matches", through the game client's local API |
+| **Error watch** | while you code, it tells you when an error shows up in VS Code or the terminal and offers to explain it |
 | **Proactive Jarvis** | speaks up on its own: hours of gaming, late nights, a broken CI on GitHub and a meeting in 10 minutes |
 
 <p><img src="docs/globo.png" alt="Holographic globe in the HUD, with Uberlândia highlighted and arcs to New York and London" width="380"> <img src="docs/pc3d.png" alt="PC in 3D in the HUD: exploded parts with live usage and temperature" width="420"></p>
@@ -111,7 +113,7 @@ flowchart LR
     A["🎙 Microphone"] --> B["Wake word<br/>'Jarvis'"]
     B --> C["Whisper large-v3-turbo<br/>(GPU)"]
     C --> D["Brain<br/>Qwen3 8B via Ollama"]
-    D -- "tool calling" --> E["118 tools<br/>(Python)"]
+    D -- "tool calling" --> E["124 tools<br/>(Python)"]
     E -- "result" --> D
     D --> F["Edge TTS<br/>+ voice effect"]
     F --> G["🔊 Spoken answer"]
@@ -120,7 +122,7 @@ flowchart LR
 
 1. The assistant keeps listening for its name with almost no CPU cost.
 2. Whisper transcribes the request on the graphics card.
-3. **Qwen3** receives the text and the 118 tools, described in JSON Schema. It decides which ones to call, gets the results and writes the answer.
+3. **Qwen3** receives the text and the 124 tools, described in JSON Schema. It decides which ones to call, gets the results and writes the answer.
 4. The answer becomes speech with **Edge TTS**, and the HUD receives everything in real time through **Server-Sent Events**.
 
 ### Lessons from real use
@@ -229,7 +231,7 @@ jarvis/
 ├── cerebro.py        # tool-calling loop + action confirmation
 ├── voz/              # microphone, wake word, Whisper and TTS
 ├── hud/              # SSE server, telemetry, tray and the web interface
-├── ferramentas/      # the 118 tools, one area per file
+├── ferramentas/      # the 124 tools, one area per file
 ├── tests/            # automated tests (pytest)
 └── instalador/       # .exe installer (Inno Setup) and automatic setup
 ```

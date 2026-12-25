@@ -37,3 +37,5 @@ from . import painel  # noqa: F401  (painel web em React)
 from .registro import schemas, executar, e_perigosa, prever  # noqa: F401
 from . import nuvem  # noqa: F401  (IA na nuvem grátis: Gemini e Groq, com a local de reserva)
 from . import globo, pc3d, projetos_github, proativo  # noqa: F401  (globo 3D, PC em 3D, GitHub, Jarvis proativo)
+from . import lol_cliente  # noqa: F401  (LoL por voz: aceitar, escolher, banir)
+from . import olho_erros  # noqa: F401  (avisa quando aparece erro no VS Code/terminal)

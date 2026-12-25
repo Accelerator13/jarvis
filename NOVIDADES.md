@@ -3,6 +3,12 @@
 Cada push que coloca uma versão nova no topo deste arquivo publica o instalador sozinho
 (GitHub Actions). O Jarvis instalado percebe, fala estas novidades e pergunta se pode atualizar.
 
+## 1.13.0
+
+- LoL por voz: "aceita a partida", "procura partida", "escolhe a Ahri", "bane o Yasuo" e "aceita as partidas sozinho"
+- "Fica de olho nos erros": avisa quando aparece um erro no VS Code ou no terminal e oferece explicar
+- Painel web: gráfico de foco e jogo por dia no histórico de 7 e 30 dias
+
 ## 1.12.0
 
 - "Mostra o globo": a Terra em 3D no HUD, girando até a sua cidade, com clima e hora das cidades do mundo

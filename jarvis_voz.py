@@ -325,6 +325,13 @@ def main(hud=None):
     proativo.ao_avisar.append(lambda texto, importante: importante and push.enviar_em_segundo_plano("Jarvis", texto))
     proativo.iniciar_vigia()
 
+    from ferramentas import lol_cliente
+
+    lol_cliente.ao_aceitar.append(dizer)  # "partida encontrada e aceita"
+    from ferramentas import olho_erros
+
+    olho_erros.ao_avisar.append(dizer)  # "apareceu um erro no código: ..."
+
     # Câmera (opcional, vem desligada): "bem-vindo de volta" e gestos com a mão
     from ferramentas import camera
 
