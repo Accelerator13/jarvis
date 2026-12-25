@@ -472,3 +472,45 @@ body.gravando .btn-falar { background: rgba(255, 77, 109, 0.18); border-color: #
 #atualizacao button:disabled { opacity: 0.5; cursor: default; }
 @keyframes atualizacao-entra { from { opacity: 0; transform: translate(-50%, -10px); } to { opacity: 1; transform: translate(-50%, 0); } }
 @media (prefers-reduced-motion: reduce) { #atualizacao { animation: none; } }
+
+/* ---------------- cenas 3D: globo e PC ---------------- */
+.cena-3d { width: min(1100px, calc(100vw - 32px)); overflow: hidden; }
+.cena-area { position: relative; height: min(62vh, 620px); min-height: 320px; cursor: grab; touch-action: none; }
+.cena-area:active { cursor: grabbing; }
+.cena-area canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.cena-linhas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.cena-rotulos { position: absolute; inset: 0; pointer-events: none; }
+.rotulo-cena { position: absolute; left: 0; top: 0; display: grid; gap: 1px; padding: 4px 8px; border-left: 2px solid var(--ciano);
+  background: rgba(2, 12, 20, 0.72); font-family: var(--mono); font-size: 12px; color: var(--texto); white-space: nowrap;
+  transition: opacity 0.4s; will-change: transform; }
+.rotulo-cena b { color: var(--ciano-forte); font-weight: 400; letter-spacing: 0.08em; text-transform: uppercase; }
+.rotulo-cena small { color: var(--texto-suave); font-size: 11px; }
+.rotulo-cena.casa { border-left-color: var(--ambar); }
+.rotulo-cena.casa b { color: var(--ambar); }
+.rotulo-cena.peca { white-space: normal; overflow: hidden; }
+.rotulo-cena.peca.dir { border-left: 0; border-right: 2px solid var(--ciano); text-align: right; }
+.rotulo-cena.peca b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rotulo-cena[data-nivel="alerta"] { border-color: var(--ambar); }
+.rotulo-cena[data-nivel="alerta"] span { color: var(--ambar); }
+.rotulo-cena[data-nivel="perigo"] { border-color: var(--vermelho); }
+.rotulo-cena[data-nivel="perigo"] span { color: var(--vermelho); }
+.linha-peca { fill: none; stroke: var(--ciano); stroke-width: 1; opacity: 0.8; transition: opacity 0.4s; }
+.linha-peca.alerta { stroke: var(--ambar); }
+.linha-peca.perigo { stroke: var(--vermelho); }
+
+/* ---------------- status dos projetos ---------------- */
+.cartao-holo.projeto h3 { display: flex; align-items: center; gap: 8px; }
+.cartao-holo.projeto h3 small { color: var(--texto-suave); letter-spacing: 0.05em; }
+.cartao-holo.projeto .ci { font-family: var(--mono); font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; }
+.cartao-holo.projeto .meta { color: var(--texto-suave); font-size: 12px; }
+.luz-ci { width: 9px; height: 9px; border-radius: 50%; background: var(--ciano); box-shadow: 0 0 10px var(--ciano); flex: none; }
+.ci-ok .ci { color: var(--ciano); }
+.ci-falhou { border-color: var(--vermelho); }
+.ci-falhou .ci { color: var(--vermelho); }
+.ci-falhou .luz-ci { background: var(--vermelho); box-shadow: 0 0 12px var(--vermelho); animation: piscar-ci 1s steps(2) infinite; }
+.ci-rodando .ci { color: var(--ambar); }
+.ci-rodando .luz-ci { background: var(--ambar); box-shadow: 0 0 10px var(--ambar); animation: piscar-ci 1.4s ease-in-out infinite; }
+.ci-nenhum .luz-ci, .ci-erro .luz-ci { background: var(--texto-suave); box-shadow: none; }
+@keyframes piscar-ci { 50% { opacity: 0.25; } }
+@media (prefers-reduced-motion: reduce) { .luz-ci { animation: none !important; } }
+@media (max-width: 640px) { .rotulo-cena.peca { font-size: 11px; } .cena-area { height: 58vh; } }

@@ -216,6 +216,14 @@ ATALHOS = [
                 r"^(?:explica|analisa) (?:essa|esse) (?:peca|componente)(?: aqui)?$"),
      "modo_oficina", {}),
     (re.compile(r"^(?:abre|abrir|mostra|mostrar)\s+(?:o )?(?:painel|dashboard)(?: web| do jarvis)?$"), "abrir_painel", {}),
+    (re.compile(r"^(?:mostra|mostrar|abre|abrir|liga)\s+(?:o |a )?(?:globo|terra|mundo|planeta)(?: holografico| em 3d| 3d)?$|"
+                r"^globo holografico$"), "mostrar_globo", {}),
+    (re.compile(r"^(?:mostra|mostrar|abre|abrir)\s+(?:o |meu |o meu )?(?:pc|computador)(?: em 3d| 3d| desmontado)$|"
+                r"^(?:raio[- ]x|diagnostico) (?:do pc|da armadura)$"), "mostrar_pc_3d", {}),
+    (re.compile(r"^(?:status|situacao) dos (?:meus )?projetos$|^como (?:estao|tao) (?:os )?meus projetos$|"
+                r"^(?:o )?ci passou$"), "status_dos_projetos", {}),
+    (re.compile(r"^(?:para|pare|parar) de puxar assunto$|^(?:fica|fique) quieto$"), "jarvis_proativo", {"ligar": False}),
+    (re.compile(r"^(?:pode|volta a) puxar assunto$|^volta a me avisar das coisas$"), "jarvis_proativo", {"ligar": True}),
     (re.compile(r"^(?:liga|ligar|ativa|ativar|usa|usar|entra|entrar)?\s*(?:o |a )?(?:modo nuvem|ia (?:da|na) nuvem)$|"
                 r"^(?:pensa|pense) na nuvem$"), "modo_da_ia", {"modo": "nuvem"}),
     (re.compile(r"^(?:liga|ligar|ativa|ativar|usa|usar|volta|voltar|entra|entrar)?\s*(?:pro |para o |o |a )?"

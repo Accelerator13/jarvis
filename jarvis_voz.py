@@ -318,6 +318,13 @@ def main(hud=None):
     orcamentos.iniciar_vigia_cobranca()
     vigia_pc.iniciar_vigia()
 
+    # Jarvis proativo: horas de jogo, madrugada, CI do GitHub e agenda chegando
+    from ferramentas import proativo
+
+    proativo.ao_avisar.append(lambda texto, importante: dizer(texto))
+    proativo.ao_avisar.append(lambda texto, importante: importante and push.enviar_em_segundo_plano("Jarvis", texto))
+    proativo.iniciar_vigia()
+
     # Câmera (opcional, vem desligada): "bem-vindo de volta" e gestos com a mão
     from ferramentas import camera
 

@@ -3,6 +3,7 @@
 A placa de vídeo é lida pela NVML (biblioteca da NVIDIA, dentro do próprio processo). Abrir o
 nvidia-smi a cada leitura gastava processador à toa; ele fica só de reserva."""
 
+import os
 import shutil
 import subprocess
 import threading
@@ -60,12 +61,23 @@ def _gpu():
         return None
 
 
+def _disco():
+    try:
+        uso = psutil.disk_usage("C:\\" if os.name == "nt" else "/")
+        return uso.percent, uso.total / 2**30
+    except Exception:
+        return None, None
+
+
 def ler():
     ram = psutil.virtual_memory()
+    disco, disco_total = _disco()
     return {
         "cpu": psutil.cpu_percent(interval=None),
         "ram_usada": ram.used / 2**30,
         "ram_total": ram.total / 2**30,
+        "disco": disco,              # % usado do C: (o PC em 3D mostra no SSD)
+        "disco_total": disco_total,
         "gpu": _gpu(),
     }
 

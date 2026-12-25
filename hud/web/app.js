@@ -174,7 +174,8 @@ function tratar(evento) {
       mudarEstado(evento);
       break;
     case "usuario":
-      ["diagnostico", "relatorio", "blueprint", "scan"].forEach((id) => $(id)?.remove());
+      ["diagnostico", "relatorio", "blueprint", "scan", "projetos"].forEach((id) => $(id)?.remove());
+      window.jarvisCenas?.fechar();
       adicionar("usuario", rotulo("Você", evento.hora) + `<div class="texto">${escapar(evento.texto)}</div>`);
       $("legenda").textContent = `“${evento.texto}”`;
       break;
@@ -215,6 +216,13 @@ function tratar(evento) {
       break;
     case "blueprint":
       mostrarBlueprint(evento);
+      break;
+    case "globo":
+    case "pc3d":
+      window.jarvisCenas?.mostrar(evento.tipo, evento);
+      break;
+    case "projetos":
+      mostrarProjetos(evento);
       break;
     case "persona":
       document.querySelector(".marca h1, header h1").textContent = evento.titulo;
@@ -316,6 +324,34 @@ function mostrarRelatorio(cartoes) {
     cartao.className = "cartao-holo";
     cartao.style.animationDelay = `${n * 0.18}s`;
     cartao.innerHTML = `<h3>${escapar(c.titulo)}</h3>` + c.linhas.map((l) => `<p>${escapar(l)}</p>`).join("");
+    painel.querySelector(".cartoes").appendChild(cartao);
+  });
+  document.body.appendChild(painel);
+  painel.querySelector(".fechar-holo").addEventListener("click", () => painel.remove());
+  setTimeout(() => painel.remove(), 45000);
+}
+
+/* ---------------- status dos projetos (GitHub) ---------------- */
+const CI_TEXTO = { ok: "CI passando", falhou: "CI falhou", rodando: "CI rodando", "": "sem CI" };
+function mostrarProjetos(evento) {
+  ["projetos", "relatorio", "diagnostico", "blueprint", "scan"].forEach((id) => $(id)?.remove());
+  window.jarvisCenas?.fechar();
+  const lista = evento.projetos || [];
+  const painel = document.createElement("section");
+  painel.id = "projetos";
+  painel.className = "painel-holo largo";
+  painel.innerHTML = `<h2>Projetos · github.com/${escapar(evento.usuario || "")}</h2><div class="cartoes"></div>
+    <button type="button" class="fechar-holo">Fechar</button>`;
+  lista.forEach((p, n) => {
+    const cartao = document.createElement("article");
+    cartao.className = `cartao-holo projeto ci-${p.erro ? "erro" : p.ci || "nenhum"}`;
+    cartao.style.animationDelay = `${n * 0.18}s`;
+    cartao.innerHTML = p.erro
+      ? `<h3>${escapar(p.nome)}</h3><p>${escapar(p.erro)}</p>`
+      : `<h3><i class="luz-ci" aria-hidden="true"></i>${escapar(p.nome)}${p.versao ? ` <small>${escapar(p.versao)}</small>` : ""}</h3>
+         <p class="ci">${escapar(CI_TEXTO[p.ci] || p.ci)}${p.ci_nome ? ` · ${escapar(p.ci_nome)}` : ""}</p>
+         <p>“${escapar(p.commit)}”</p>
+         <p class="meta">${escapar(p.quando)}${p.linguagem ? ` · ${escapar(p.linguagem)}` : ""} · ★ ${escapar(p.estrelas)}</p>`;
     painel.querySelector(".cartoes").appendChild(cartao);
   });
   document.body.appendChild(painel);

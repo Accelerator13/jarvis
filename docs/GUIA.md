@@ -640,6 +640,15 @@ Também ficou mais rápido para começar a falar: ele fala a primeira frase enqu
 | **"Liga a chegada automática"** | Precisa do rosto cadastrado ("aprende o meu rosto"). No horário de chegar em casa (padrão 17:00 às 23:30), quando a webcam reconhece **você** depois de pelo menos 2 horas fora, ele roda sozinho o "cheguei em casa" (animação, status do dia e protocolo de chegada), uma vez por dia. Visitas não disparam. Ajuste no `.env`: `JARVIS_CHEGADA_HORARIO=18:00-23:59` e `JARVIS_CHEGADA_MIN_FORA=120` (minutos) |
 | **"Modo inglês"**, "fala em inglês comigo", "English mode" | Ele passa a ouvir e responder em inglês e continua fazendo tudo (programas, música, clima, timers...). Não corrige você: é para acostumar o ouvido e a fala. **"Portuguese mode"** ou "volta pro português" desfaz. A voz é a multilíngue `en-US-AndrewMultilingualNeural` (troque com `JARVIS_VOZ_INGLES`) |
 
+### Globo, PC em 3D, projetos e Jarvis proativo
+
+| Diga | O que acontece |
+|---|---|
+| **"Mostra o globo"** (ou "mostra a Terra") | A Terra em pontos de luz gira até a sua cidade, com o clima e a hora dela e de outras cidades, e arcos saindo de casa. Arraste para girar. Escolha as cidades no `.env` (`JARVIS_GLOBO_CIDADES=Nova York,Londres,Tóquio`) ou no pedido: "mostra o globo com Lisboa e Dubai" |
+| **"Mostra o PC em 3D"** (ou "raio-x do PC") | O seu PC desmonta em vista explodida: water cooler, processador, memórias, placa de vídeo, SSD e fonte, cada um com o uso e a temperatura ao vivo. As ventoinhas giram conforme o uso, e peça quente fica âmbar ou vermelha. Nomes que o Windows não sabe: `JARVIS_PC_GABINETE=Hayom GB1710` e `JARVIS_PC_COOLER=DeepCool LP240` |
+| **"Status dos projetos"** (ou "o CI passou?") | Cartões com cada repositório do GitHub: último commit, CI passando, falhando ou rodando, versão e estrelas. Configure `JARVIS_GITHUB_USUARIO` e `JARVIS_PROJETOS=jarvis,coach-lol,jarvis-painel` |
+| **Jarvis proativo** (já vem ligado) | Ele puxa assunto sozinho: depois de 3 horas de jogo (e a cada hora a mais), uma vez por noite se você estiver no PC depois das 2h, quando o CI de um projeto quebra (e quando volta a passar) e 10 minutos antes de um compromisso da agenda (esse também vai para o celular). Com o modo foco ligado, só a agenda fala. **"Para de puxar assunto"** desliga e **"pode puxar assunto"** liga. Ajustes: `JARVIS_PROATIVO=0`, `JARVIS_PROATIVO_JOGO_MIN=180`, `JARVIS_PROATIVO_MADRUGADA=02:00`, `JARVIS_PROATIVO_AGENDA_MIN=10` |
+
 ### Painel web
 
 Diga **"abre o painel"** (ou abra `http://127.0.0.1:8765/painel/` no navegador) para ver, ao vivo: CPU, RAM e GPU

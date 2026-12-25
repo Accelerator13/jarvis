@@ -3,6 +3,13 @@
 Cada push que coloca uma versão nova no topo deste arquivo publica o instalador sozinho
 (GitHub Actions). O Jarvis instalado percebe, fala estas novidades e pergunta se pode atualizar.
 
+## 1.12.0
+
+- "Mostra o globo": a Terra em 3D no HUD, girando até a sua cidade, com clima e hora das cidades do mundo
+- "Mostra o PC em 3D": o PC desmontado em vista explodida, com uso e temperatura ao vivo em cada peça
+- "Status dos projetos": cartões com último commit, CI e versão de cada repositório do GitHub
+- Jarvis proativo: avisa sozinho das horas de jogo, da madrugada, de CI quebrado e de compromisso chegando ("para de puxar assunto" desliga)
+
 ## 1.11.0
 
 - IA na nuvem grátis (Gemini, com a Groq de reserva): com um jogo aberto, o Jarvis pensa na nuvem e libera a placa de vídeo; sem jogo, volta para o PC
