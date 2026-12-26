@@ -26,6 +26,15 @@
     {"ferramenta": "ajustar_volume", "argumentos": {"nivel": 60}}
   ],
 
+  "sexta a noite": [
+    {"ferramenta": "cancelar_foco", "argumentos": {}},
+    {"ferramenta": "controlar_casa", "argumentos": {"dispositivo": "luzes", "acao": "ligar", "cor": "roxo", "brilho": 40}},
+    {"ferramenta": "abrir_programa", "argumentos": {"nome": "discord"}, "esperar": 2},
+    {"ferramenta": "abrir_programa", "argumentos": {"nome": "league of legends"}, "esperar": 1},
+    {"ferramenta": "ajustar_volume", "argumentos": {"nivel": 50}},
+    {"ferramenta": "aceitar_sozinho", "argumentos": {"ligar": true}}
+  ],
+
   "boa noite": [
     {"ferramenta": "controlar_casa", "argumentos": {"dispositivo": "luzes", "acao": "desligar"}},
     {"ferramenta": "pedir_para_alexa", "argumentos": {"comando": "boa noite"}}

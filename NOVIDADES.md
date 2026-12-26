@@ -3,6 +3,13 @@
 Cada push que coloca uma versão nova no topo deste arquivo publica o instalador sozinho
 (GitHub Actions). O Jarvis instalado percebe, fala estas novidades e pergunta se pode atualizar.
 
+## 1.14.0
+
+- "Sextou" (ou "protocolo sexta-feira"): encerra o foco, luzes roxas, abre Discord e LoL e aceita as partidas sozinho
+- Holograma com a mão agora também gira e dá zoom no globo e no PC em 3D
+- Demonstração no navegador: o HUD roda no site, sem instalar nada
+- README com GIFs do globo, do PC em 3D, dos projetos e do holograma
+
 ## 1.13.0
 
 - LoL por voz: "aceita a partida", "procura partida", "escolhe a Ahri", "bane o Yasuo" e "aceita as partidas sozinho"

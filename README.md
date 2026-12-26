@@ -18,13 +18,23 @@ Você diz *"Jarvis, que horas são?"* e ele entende, decide o que fazer, executa
 
 <img src="docs/demo.gif" alt="HUD do Jarvis: o reator reage à voz, o registro mostra o pedido, a ferramenta usada e a resposta" width="800">
 
-🌐 **Site:** <a href="https://accelerator13.github.io/jarvis/">accelerator13.github.io/jarvis</a>
+🌐 **Site:** <a href="https://accelerator13.github.io/jarvis/">accelerator13.github.io/jarvis</a> · ▶️ <a href="https://accelerator13.github.io/jarvis/demo/">testar no navegador</a>
 
 <sub>Gravado no modo demonstração (<code>Jarvis HUD Demo.bat</code>). <a href="docs/demo.mp4">Ver vídeo completo</a>.</sub>
 
 </div>
 
 ---
+
+## Veja em ação
+
+▶️ **[Teste o HUD no navegador](https://accelerator13.github.io/jarvis/demo/)**, sem instalar nada (comandos simulados; o clima e o GitHub são de verdade).
+
+| "Mostra o globo" | "Mostra o PC em 3D" |
+|:---:|:---:|
+| <img src="docs/hud-globo.gif" alt="Globo holográfico girando até Uberlândia, com clima e hora de Nova York, Londres e Tóquio" width="400"> | <img src="docs/hud-pc3d.gif" alt="PC desmontado em 3D; a placa de vídeo esquenta e as ventoinhas aceleram quando o jogo abre" width="400"> |
+| **"Status dos projetos"** | **"Liga o holograma"** |
+| <img src="docs/hud-projetos.gif" alt="Cartões com último commit, CI e linguagem de cada repositório do GitHub" width="400"> | <img src="docs/hud-holograma.gif" alt="O reator vira um holograma 3D com os medidores do PC em volta" width="400"> |
 
 ## Destaques
 
@@ -35,7 +45,7 @@ Você diz *"Jarvis, que horas são?"* e ele entende, decide o que fazer, executa
 - 🌐 **Pesquisa na internet**: busca, lê as páginas e responde com informação atual.
 - 🖥 **HUD estilo Homem de Ferro**: reator animado em Canvas que reage à voz, telemetria ao vivo de CPU, GPU e RAM, e registro da conversa.
 - 🔒 **Segurança de verdade**: ações que mexem em arquivos ou no PC pedem confirmação, e a IA não consegue confirmar sozinha. Nenhuma ferramenta apaga arquivos.
-- ✅ **Testado**: 553 testes automatizados rodam no GitHub Actions a cada push, e o instalador `.exe` é gerado e publicado pelo próprio GitHub Actions.
+- ✅ **Testado**: 564 testes automatizados rodam no GitHub Actions a cada push, e o instalador `.exe` é gerado e publicado pelo próprio GitHub Actions.
 
 ## O que ele faz
 
@@ -97,10 +107,9 @@ Você diz *"Jarvis, que horas são?"* e ele entende, decide o que fazer, executa
 | **PC em 3D** | "mostra o PC em 3D": o PC desmontado em vista explodida, com uso e temperatura ao vivo em cada peça |
 | **Status dos projetos** | "status dos projetos": cartões com último commit, CI passando ou falhando e versão de cada repositório |
 | **LoL por voz** | "aceita a partida", "escolhe a Ahri", "bane o Yasuo" e "aceita as partidas sozinho", pela API local do cliente |
+| **Protocolo sexta-feira** | "sextou": encerra o foco, luzes de jogo, Discord e LoL abertos e partidas aceitas sozinho |
 | **Olho nos erros** | enquanto você programa, avisa quando aparece um erro no VS Code ou no terminal e oferece explicar |
 | **Jarvis proativo** | puxa assunto sozinho: horas de jogo, madrugada, CI que quebrou no GitHub e compromisso daqui a 10 minutos |
-
-<p><img src="docs/globo.png" alt="Globo holográfico no HUD, com Uberlândia em destaque e arcos até Nova York e Londres" width="380"> <img src="docs/pc3d.png" alt="PC em 3D no HUD: peças em vista explodida com uso e temperatura ao vivo" width="420"></p>
 
 Também tem ícone na bandeja, **início com o Windows**, a tecla **Ctrl+Alt+J** pra falar sem dizer o nome, **atualização automática** pelo GitHub e **app no celular**: em casa pelo Wi-Fi ou de qualquer lugar pelo Tailscale, instalável na tela inicial e com **notificações** de lembretes e alertas do PC.
 

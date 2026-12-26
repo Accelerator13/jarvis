@@ -539,6 +539,7 @@ $("form-comando").addEventListener("submit", async (e) => {
 });
 
 /* ---------------- conectar o celular (só no PC) ---------------- */
+const DEMO = !!window.JARVIS_DEMO; // versão de demonstração no site (demo-web.js): sem PC por trás
 const noPC = ["127.0.0.1", "localhost"].includes(location.hostname);
 if (noPC) {
   const TEXTOS_QR = {
@@ -639,7 +640,7 @@ async function ativarAvisos() {
 
 function prepararApp() {
   // App instalável e notificações só existem em conexão segura (o endereço HTTPS do Tailscale)
-  if (!window.isSecureContext || !("serviceWorker" in navigator)) return;
+  if (DEMO || !window.isSecureContext || !("serviceWorker" in navigator)) return;
   navigator.serviceWorker.register("/sw.js").catch(() => {});
   if (!("PushManager" in window) && !/iPhone|iPad/.test(navigator.userAgent)) return;
   $("btn-avisos").hidden = false;
@@ -649,7 +650,7 @@ function prepararApp() {
 
 /* ---------------- falar pelo celular: grava aqui e o PC transcreve ---------------- */
 const NO_CELULAR = !noPC;
-const PODE_GRAVAR = NO_CELULAR && window.isSecureContext && !!navigator.mediaDevices?.getUserMedia && "MediaRecorder" in window;
+const PODE_GRAVAR = !DEMO && NO_CELULAR && window.isSecureContext && !!navigator.mediaDevices?.getUserMedia && "MediaRecorder" in window;
 let gravador = null;
 let limiteGravacao = null;
 

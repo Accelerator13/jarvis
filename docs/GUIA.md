@@ -662,6 +662,15 @@ Também ficou mais rápido para começar a falar: ele fala a primeira frase enqu
 
 O LoL por voz usa a API local do cliente do jogo (a mesma do Coach LoL): a porta e a senha são lidas do próprio cliente, e nada sai do PC. Se o jogo não estiver em `C:\Riot Games`, coloque `LOL_PASTA=` no `.env`.
 
+### Protocolo sexta-feira e holograma com a mão
+
+| Diga | O que acontece |
+|---|---|
+| **"Sextou"** (ou "protocolo sexta-feira") | Encerra o modo foco, deixa as luzes roxas, abre o Discord e o LoL, põe o volume em 50% e liga o "aceita as partidas sozinho". Já vem pronta; para mudar os passos, crie uma rotina "sexta a noite" no `rotinas.json` |
+| **"Controla o holograma com a mão"** | Com o globo ou o PC em 3D na tela (ou o reator em 3D): pinça e arrastar gira, mão aberta aproximando ou afastando dá zoom, punho volta ao normal. "Solta o holograma" sai |
+
+**Demonstração no navegador:** [accelerator13.github.io/jarvis/demo](https://accelerator13.github.io/jarvis/demo/) roda o HUD sem instalar nada, com comandos simulados (o clima e o GitHub são de verdade). Ela é montada pelo `tools/montar_demo.sh` a cada atualização do site.
+
 ### Painel web
 
 Diga **"abre o painel"** (ou abra `http://127.0.0.1:8765/painel/` no navegador) para ver, ao vivo: CPU, RAM e GPU

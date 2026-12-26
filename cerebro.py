@@ -225,6 +225,8 @@ ATALHOS = [
     (re.compile(r"^(?:para|pare|parar) de puxar assunto$|^(?:fica|fique) quieto$"), "jarvis_proativo", {"ligar": False}),
     (re.compile(r"^(?:fica|fique) de olho n(?:os|o) erros?$|^me avisa se der erro(?: no codigo)?$"), "olho_nos_erros", {"ligar": True}),
     (re.compile(r"^(?:para|pare|parar) de olhar (?:os erros|a tela)$"), "olho_nos_erros", {"ligar": False}),
+    (re.compile(r"^(?:modo |protocolo |rotina )?sexta(?:-feira| feira)?(?: a noite)?$|^(?:modo|protocolo) sextou$|^sextou$"),
+     "executar_rotina", {"nome": "sexta a noite"}),
     (re.compile(r"^(?:aceita|aceitar|aceite) (?:a )?(?:partida|fila|queue)$"), "aceitar_partida", {}),
     (re.compile(r"^(?:aceita|aceitar) (?:as )?partidas sozinho$|^(?:liga|ativa) (?:o )?auto[- ]?aceitar$"),
      "aceitar_sozinho", {"ligar": True}),

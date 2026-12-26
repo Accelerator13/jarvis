@@ -27,11 +27,26 @@ def _normalizar(texto):
     return " ".join("".join(c for c in texto if not unicodedata.combining(c)).split())
 
 
+# Rotinas que já vêm com o Jarvis. O rotinas.json do usuário não é trocado nas atualizações,
+# então as novas entram por aqui; uma rotina com o mesmo nome no rotinas.json vale mais.
+EMBUTIDAS = {
+    "sexta a noite": [
+        {"ferramenta": "cancelar_foco", "argumentos": {}},
+        {"ferramenta": "controlar_casa", "argumentos": {"dispositivo": "luzes", "acao": "ligar", "cor": "roxo", "brilho": 40}},
+        {"ferramenta": "abrir_programa", "argumentos": {"nome": "discord"}, "esperar": 2},
+        {"ferramenta": "abrir_programa", "argumentos": {"nome": "league of legends"}, "esperar": 1},
+        {"ferramenta": "ajustar_volume", "argumentos": {"nivel": 50}},
+        {"ferramenta": "aceitar_sozinho", "argumentos": {"ligar": True}},
+    ],
+}
+
+
 def _carregar():
-    if not ARQUIVO.exists():
-        return {}
-    dados = json.loads(ARQUIVO.read_text(encoding="utf-8"))
-    return {k: v for k, v in dados.items() if not k.startswith("_")}
+    rotinas = dict(EMBUTIDAS)
+    if ARQUIVO.exists():
+        dados = json.loads(ARQUIVO.read_text(encoding="utf-8"))
+        rotinas.update({k: v for k, v in dados.items() if not k.startswith("_")})
+    return rotinas
 
 
 @ferramenta("Lista as rotinas disponíveis (ex.: modo jogo, modo estudo).")
@@ -66,4 +81,7 @@ def executar_rotina(nome):
             continue
         resultados.append(executar(nome_ferr, passo.get("argumentos", {})))
         time.sleep(float(passo.get("esperar", 0.4)))
+    if escolhida == "sexta a noite":
+        return ("Protocolo sexta-feira ativado, senhor. Trabalho encerrado, luzes de jogo, Discord e LoL abertos, "
+                "e eu aceito as partidas. Divirta-se. " + " ".join(resultados))
     return f"Rotina {escolhida}: " + " ".join(resultados)

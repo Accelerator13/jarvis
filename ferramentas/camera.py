@@ -562,7 +562,8 @@ def relatorio_vigilancia_e_desligar():
 
 
 @ferramenta(
-    "Liga ou desliga o controle do holograma 3D com a mão pela webcam: pinça (polegar no indicador) e "
+    "Liga ou desliga o controle do holograma 3D com a mão pela webcam (vale para o reator, o globo e o PC em 3D): "
+    "pinça (polegar no indicador) e "
     "arrastar gira o holograma, mão aberta aproximando ou afastando dá zoom, punho fechado volta à posição "
     "inicial. Enquanto estiver ligado, os outros gestos ficam pausados. Use para 'controla o holograma com a "
     "mão', 'quero mexer no holograma', 'solta o holograma'.",
@@ -574,7 +575,7 @@ def holograma_com_a_mao(ligar):
     _mao_no_holograma["ligado"] = ligar
     if ligar:
         iniciar()
-        return ("Holograma na sua mão: faça pinça e arraste para girar, abra a mão e aproxime ou afaste para "
+        return ("Holograma na sua mão (reator, globo ou PC em 3D): faça pinça e arraste para girar, abra a mão e aproxime ou afaste para "
                 "dar zoom, feche o punho para centralizar. Diga 'solta o holograma' para sair.")
     _avisar(ao_mao, None)
     return "Holograma solto. Os gestos normais voltaram."

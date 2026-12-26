@@ -18,7 +18,7 @@ You say *"Jarvis, que horas são?"* ("what time is it?") and it understands, dec
 
 <img src="docs/demo.gif" alt="Jarvis HUD: the reactor reacts to the voice and the log shows the request, the tool used and the answer" width="800">
 
-🌐 **Website:** <a href="https://accelerator13.github.io/jarvis/">accelerator13.github.io/jarvis</a>
+🌐 **Website:** <a href="https://accelerator13.github.io/jarvis/">accelerator13.github.io/jarvis</a> · ▶️ <a href="https://accelerator13.github.io/jarvis/demo/">try it in the browser</a>
 
 <sub>Recorded in demo mode (<code>Jarvis HUD Demo.bat</code>). <a href="docs/demo.mp4">Watch the full video</a>.</sub>
 
@@ -27,6 +27,16 @@ You say *"Jarvis, que horas são?"* ("what time is it?") and it understands, dec
 > The assistant speaks and understands **Brazilian Portuguese**. The example requests below are translated so you can follow along.
 
 ---
+
+## See it in action
+
+▶️ **[Try the HUD in your browser](https://accelerator13.github.io/jarvis/demo/)**, nothing to install (simulated commands; the weather and GitHub data are real).
+
+| "Show the globe" | "Show the PC in 3D" |
+|:---:|:---:|
+| <img src="docs/hud-globo.gif" alt="Holographic globe spinning to Uberlândia, with weather and time for New York, London and Tokyo" width="400"> | <img src="docs/hud-pc3d.gif" alt="PC exploded in 3D; the GPU heats up and the fans speed up when the game opens" width="400"> |
+| **"Project status"** | **"Turn on the hologram"** |
+| <img src="docs/hud-projetos.gif" alt="Cards with the last commit, CI and language of each GitHub repository" width="400"> | <img src="docs/hud-holograma.gif" alt="The reactor becomes a 3D hologram with the PC gauges around it" width="400"> |
 
 ## Highlights
 
@@ -37,7 +47,7 @@ You say *"Jarvis, que horas são?"* ("what time is it?") and it understands, dec
 - 🌐 **Searches the web**: finds and reads pages, then answers with current information.
 - 🖥 **Iron Man-style HUD**: an animated Canvas reactor that reacts to the voice, live CPU, GPU and RAM telemetry, and a conversation log.
 - 🔒 **Real safety**: actions that touch files or the PC ask for confirmation, and the AI cannot confirm on its own. No tool deletes files.
-- ✅ **Tested**: 553 automated tests run on GitHub Actions on every push, and the `.exe` installer is built and published by GitHub Actions too.
+- ✅ **Tested**: 564 automated tests run on GitHub Actions on every push, and the `.exe` installer is built and published by GitHub Actions too.
 
 ## What it does
 
@@ -99,10 +109,9 @@ You say *"Jarvis, que horas são?"* ("what time is it?") and it understands, dec
 | **PC in 3D** | "show the PC in 3D": an exploded view of the PC with live usage and temperature on each part |
 | **Project status** | "project status": cards with the last commit, CI passing or failing and the version of each repository |
 | **LoL by voice** | "accept the match", "pick Ahri", "ban Yasuo" and "auto-accept matches", through the game client's local API |
+| **Friday protocol** | "sextou" (it's Friday!): ends focus mode, gaming lights, opens Discord and LoL and auto-accepts matches |
 | **Error watch** | while you code, it tells you when an error shows up in VS Code or the terminal and offers to explain it |
 | **Proactive Jarvis** | speaks up on its own: hours of gaming, late nights, a broken CI on GitHub and a meeting in 10 minutes |
-
-<p><img src="docs/globo.png" alt="Holographic globe in the HUD, with Uberlândia highlighted and arcs to New York and London" width="380"> <img src="docs/pc3d.png" alt="PC in 3D in the HUD: exploded parts with live usage and temperature" width="420"></p>
 
 It also has a tray icon, **start with Windows**, the **Ctrl+Alt+J** shortcut to talk without the wake word, **automatic updates** from GitHub and a **phone app**: on home Wi-Fi or from anywhere through Tailscale, installable on the home screen, with **push notifications** for reminders and PC alerts.
 

@@ -107,6 +107,35 @@ function arrastavel(ctx, alvo) {
   ctx.area.addEventListener("pointerup", () => (ultimo = null));
 }
 
+/* A mão pela webcam ("controla o holograma com a mão"): pinça e arrastar gira, mão aberta
+   aproximando ou afastando dá zoom, punho volta ao normal. Os dados chegam em window.jarvisMao. */
+function aplicarMao(ctx, alvo) {
+  const m = window.jarvisMao, c = (ctx.mao ||= { anterior: null, base: null, zoom: 1, alvoZoom: 1, inicial: { ...alvo } });
+  const valida = m && m.pose !== "fora" && performance.now() - m.quando < 600;
+  if (valida && m.pose === "pinca") {
+    if (c.anterior) {
+      alvo.y += (m.x - c.anterior.x) * 6;
+      alvo.x = Math.max(-1.2, Math.min(1.2, alvo.x + (m.y - c.anterior.y) * 4));
+    }
+    c.anterior = { x: m.x, y: m.y };
+    ctx.arrastou = performance.now();
+  } else c.anterior = null;
+  if (valida && m.pose === "aberta") {
+    c.base ||= m.tamanho;
+    c.alvoZoom = Math.max(0.6, Math.min(2.2, m.tamanho / c.base));
+    ctx.arrastou = performance.now();
+  } else c.base = null;
+  if (valida && m.pose === "punho") {
+    c.alvoZoom = 1;
+    alvo.x += (c.inicial.x - alvo.x) * 0.15;
+  }
+  c.zoom += (c.alvoZoom - c.zoom) * 0.12;
+  if (Math.abs(ctx.camera.zoom - c.zoom) > 0.001) {
+    ctx.camera.zoom = c.zoom;
+    ctx.camera.updateProjectionMatrix();
+  }
+}
+
 function naTela(ctx, vetor) {
   const v = vetor.clone().project(ctx.camera);
   return { x: (v.x * 0.5 + 0.5) * ctx.largura, y: (-v.y * 0.5 + 0.5) * ctx.altura, z: v.z };
@@ -116,6 +145,7 @@ function animar(ctx, quadro) {
   const inicio = performance.now();
   const laco = (agora) => {
     if (ctx.parar) return;
+    if (ctx.alvo) aplicarMao(ctx, ctx.alvo);
     quadro((agora - inicio) / 1000);
     ctx.renderer.render(ctx.cena, ctx.camera);
     ctx.quadro = requestAnimationFrame(laco);
@@ -208,9 +238,11 @@ function mostrarGlobo(evento) {
   const alvo = { x: casa ? THREE.MathUtils.degToRad(casa.lat) * 0.55 : 0.3, y: casa ? -THREE.MathUtils.degToRad(casa.lon) : 0 };
   const voltas = reduzir ? 0 : Math.PI * 2;
   arrastavel(ctx, alvo);
+  ctx.alvo = alvo;
   ctx.resumo.textContent = cidades.length
     ? cidades.map((c) => `${c.nome} ${c.temp == null ? "" : c.temp + "°"} ${c.hora}`.trim()).join("  ·  ")
     : "Sem dados de clima agora (sem internet?). Arraste para girar.";
+  ctx.resumo.textContent += "  ·  arraste ou use a mão para girar";
 
   animar(ctx, (t) => {
     const entrada = reduzir ? 1 : Math.min(1, t / 2.6);
@@ -364,6 +396,7 @@ function mostrarPc(evento) {
 
   const alvo = { x: 0.12, y: -0.45 };
   arrastavel(ctx, alvo);
+  ctx.alvo = alvo;
   let ultimaLeitura = 0;
   const pintar = (grupo, cor) => (grupo.userData.materiais || []).forEach((m) => m.color.copy(cor));
 
@@ -419,7 +452,7 @@ function mostrarPc(evento) {
       r2.linha.style.opacity = e > 0.6 ? 1 : 0;
     }
   });
-  ctx.resumo.textContent = "Arraste para girar · as ventoinhas giram conforme o uso · âmbar e vermelho = quente";
+  ctx.resumo.textContent = "Arraste ou use a mão para girar · as ventoinhas giram conforme o uso · âmbar e vermelho = quente";
 }
 
 window.jarvisCenas = {
